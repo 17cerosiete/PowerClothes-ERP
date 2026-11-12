@@ -26,8 +26,11 @@ function Get-ServicePort([string]$ServiceName) {
   try {
     $service = Get-CimInstance Win32_Service -Filter "Name='$ServiceName'" -ErrorAction Stop
     if ($service -and $service.ProcessId -gt 0) {
-      $connection = Get-NetTCPConnection -OwningProcess $service.ProcessId -State Listen -ErrorAction SilentlyContinue |
-        Where-Object { $_.LocalPort -ge 1024 } |
+      $pids = @($service.ProcessId)
+      $children = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($service.ProcessId)" -ErrorAction SilentlyContinue
+      if ($children) { $pids += @($children.ProcessId) }
+      $connection = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+        Where-Object { $pids -contains $_.OwningProcess -and $_.LocalPort -ge 1024 } |
         Select-Object -First 1
       if ($connection) { return [int]$connection.LocalPort }
     }
