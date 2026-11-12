@@ -1,0 +1,137 @@
+.tabla-virtualizada {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 1px solid var(--linea-grid);
+  background: var(--fila);
+  color: var(--barra-titulo);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+
+.tabla-virtualizada__cabecera-viewport {
+  flex: 0 0 var(--alto-cab-grid);
+  min-width: 0;
+  overflow: hidden;
+  background: var(--cab-grid);
+}
+
+.tabla-virtualizada__cabecera,
+.tabla-virtualizada__fila {
+  display: grid;
+  width: max-content;
+  min-width: 100%;
+}
+
+.tabla-virtualizada__cabecera {
+  min-width: 100%;
+  background: var(--cab-grid);
+  color: var(--texto-inverso);
+}
+
+.tabla-virtualizada__columna {
+  position: relative;
+  overflow: hidden;
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--linea-grid);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabla-virtualizada__tirador {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+}
+
+.tabla-virtualizada__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+}
+
+.tabla-virtualizada__scroll:focus-visible {
+  outline: 2px solid var(--azul);
+  outline-offset: -2px;
+}
+
+.tabla-virtualizada__fila {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 100%;
+  border-bottom: 1px solid var(--linea-grid);
+  background: var(--fila);
+  cursor: default;
+}
+
+.tabla-virtualizada__fila.alterna {
+  background: var(--fila-alterna);
+}
+
+.tabla-virtualizada__fila.seleccionada {
+  background: var(--seleccion);
+  box-shadow: inset 3px 0 var(--azul);
+}
+
+.tabla-virtualizada__celda {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 8px;
+  border-right: 1px solid var(--linea-grid);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tabla-virtualizada__celda.codigo {
+  background: var(--etiqueta);
+  font-weight: 600;
+  box-shadow: inset -1px 0 var(--linea-grid), inset 1px 0 var(--fila);
+}
+
+.tabla-virtualizada__fila.seleccionada .tabla-virtualizada__celda.codigo {
+  background: var(--seleccion);
+}
+
+.tabla-virtualizada__vacio {
+  padding: 24px;
+  color: var(--barra-titulo);
+}
+
+.tabla-virtualizada__pie {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 10px;
+  background: var(--barra-inferior);
+  color: var(--texto-inverso);
+}
+
+.tabla-virtualizada__pie select {
+  min-height: 28px;
+  border: 1px solid var(--linea-grid);
+  border-radius: 0;
+  background: var(--fila);
+  color: var(--barra-titulo);
+  font: inherit;
+}
+
+.tabla-virtualizada__total {
+  margin-left: auto;
+}

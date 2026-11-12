@@ -1,0 +1,203 @@
+.cobro-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.6);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+}
+
+.cobro-card {
+  background-color: var(--bg-secondary);
+  border-radius: var(--radius-lg);
+  width: 500px;
+  padding: 32px;
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.cobro-title {
+  margin: 0;
+  text-align: center;
+  font-size: 1.8rem;
+  color: var(--accent-primary);
+}
+
+.cobro-summary {
+  background-color: var(--bg-tertiary);
+  padding: 20px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: var(--text-secondary);
+  font-size: 1.1rem;
+}
+
+.ticket-regalo {
+  color: var(--accent-primary);
+}
+
+.summary-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border-color);
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: var(--text-primary);
+}
+
+.total-amount {
+  color: var(--accent-primary);
+  font-size: 2.5rem;
+  font-family: var(--font-mono), monospace;
+}
+
+.cobro-methods {
+  display: flex;
+  gap: 12px;
+}
+
+.method-btn {
+  flex: 1;
+  background-color: var(--bg-tertiary);
+  border: 2px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 16px;
+  border-radius: var(--radius-md);
+  font-size: 1.1rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.method-btn:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--accent-primary);
+}
+
+.method-btn.active {
+  background-color: var(--accent-muted);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.cobro-details {
+  background-color: var(--bg-tertiary);
+  padding: 20px;
+  border-radius: var(--radius-md);
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+}
+
+.detail-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.detail-group label {
+  font-size: 1.2rem;
+  color: var(--text-secondary);
+}
+
+.cobro-input {
+  background-color: var(--bg-primary);
+  border: 2px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 12px;
+  font-size: 1.5rem;
+  font-family: var(--font-mono), monospace;
+  width: 200px;
+  text-align: right;
+  border-radius: var(--radius-md);
+}
+
+.cobro-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+}
+
+.cambio-display {
+  font-size: 2rem;
+  font-family: var(--font-mono), monospace;
+  font-weight: bold;
+}
+
+.cambio-display.positive {
+  color: var(--color-success);
+}
+
+.cambio-display.negative {
+  color: var(--color-danger);
+}
+
+.cobro-info-msg {
+  text-align: center;
+  font-size: 1.2rem;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.cobro-actions {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.btn-cancel, .btn-confirm {
+  flex: 1;
+  padding: 16px;
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 1.1rem;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.btn-cancel {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.btn-cancel:hover {
+  background-color: var(--bg-hover);
+}
+
+.btn-cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-confirm {
+  background-color: var(--accent-primary);
+  color: var(--color-hex-ffffff);
+}
+
+.btn-confirm:hover {
+  background-color: var(--color-hex-0069d9);
+}
+
+.btn-confirm:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

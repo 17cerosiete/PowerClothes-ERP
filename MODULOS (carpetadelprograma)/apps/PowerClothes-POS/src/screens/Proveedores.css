@@ -1,0 +1,12 @@
+.proveedores-container { display: flex; flex-direction: column; height: 100%; width: 100%; background-color: var(--bg-primary); color: var(--text-primary); }
+.proveedores-toolbar { display: flex; gap: 12px; padding: 12px 16px; background-color: var(--bg-secondary); border-bottom: 1px solid var(--border-color); align-items: center; }
+.proveedores-grid-container { flex: 1; overflow: auto; }
+.proveedores-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.proveedores-table th { background-color: rgba(0, 229, 255, 0.1); color: var(--color-hex-00e5ff); padding: 10px 14px; text-align: left; font-weight: 600; position: sticky; top: 0; z-index: 5; border-bottom: 1px solid rgba(0, 229, 255, 0.2); }
+.proveedores-table td { padding: 8px 14px; border-bottom: 1px solid var(--color-hex-222); }
+.proveedores-table tbody tr:hover { background-color: var(--bg-hover); cursor: pointer; }
+.proveedores-table tbody tr:nth-child(even) { background-color: var(--color-hex-1a1a1a); }
+.proveedores-table tbody tr:nth-child(odd) { background-color: var(--color-hex-161616); }
+.proveedores-table .mono { font-family: var(--font-mono); font-size: 12px; }
+.proveedores-empty { text-align: center; padding: 60px; color: var(--text-muted); font-style: italic; }
+.proveedores-statusbar { display: flex; gap: 16px; padding: 8px 16px; background-color: var(--bg-secondary); border-top: 1px solid var(--border-color); font-size: 12px; color: var(--text-muted); }

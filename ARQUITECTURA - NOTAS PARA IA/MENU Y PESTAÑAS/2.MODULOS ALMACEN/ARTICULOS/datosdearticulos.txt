@@ -1,0 +1,39 @@
+id
+
+referencia
+
+codigo_barras
+
+nombre_modelo
+
+descripcion
+
+precio_coste
+
+precio_venta
+
+iva
+
+sin_iva
+
+stock
+
+casilla de activo
+
+marca
+
+temporada
+
+grupo
+
+seccion
+
+color
+
+color_fabricante
+
+proveedor
+
+ruta de la foto
+
+//EN ARTICULOS SE TIENE QUE VER LA FOTO VISUALIZANDO LOS DATOS

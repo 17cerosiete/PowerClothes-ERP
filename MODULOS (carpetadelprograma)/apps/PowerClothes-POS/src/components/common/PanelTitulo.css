@@ -1,0 +1,49 @@
+.panel-titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 var(--alto-titulo);
+  height: var(--alto-titulo);
+  padding: 0 18px;
+  background: var(--barra-titulo);
+  color: var(--texto-inverso);
+  border-bottom: 0;
+}
+
+.panel-titulo__izquierda {
+  flex: 1;
+}
+
+.panel-titulo__titulo {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--texto-inverso);
+}
+
+.panel-titulo__derecha {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.panel-titulo__datos {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--texto-inverso);
+}
+
+.panel-titulo__dato {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--texto-inverso);
+}
+
+.panel-titulo__acciones {
+  display: flex;
+  gap: 8px;
+}

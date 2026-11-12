@@ -1,0 +1,2 @@
+el código de producto sirve para que al marcar TAB se pueda AUTORELLENAR la casilla del color.
+estos son los colores que han de existir en el software

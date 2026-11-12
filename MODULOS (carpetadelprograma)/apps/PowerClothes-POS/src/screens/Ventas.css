@@ -1,0 +1,20 @@
+.ventas-container { display: flex; flex-direction: column; height: 100%; width: 100%; background-color: var(--bg-primary); color: var(--text-primary); }
+.ventas-toolbar { display: flex; gap: 12px; padding: 12px 16px; background-color: var(--bg-secondary); border-bottom: 1px solid var(--border-color); align-items: center; flex-wrap: wrap; }
+.ventas-filtros { display: flex; gap: 4px; }
+.filtro-btn { padding: 6px 14px; background: var(--bg-elevated); border: 1px solid var(--border-color); color: var(--text-secondary); border-radius: 2px; cursor: pointer; font-size: 12px; }
+.filtro-btn.active { background: var(--accent-muted); border-color: var(--accent-primary); color: var(--accent-secondary); }
+.ventas-resumen { display: flex; gap: 12px; padding: 12px 16px; background-color: var(--color-hex-16161a); border-bottom: 1px solid var(--border-color); }
+.resumen-card { display: flex; flex-direction: column; padding: 8px 16px; background-color: var(--color-hex-1e1e1e); border-radius: 2px; border: 1px solid var(--color-hex-333); min-width: 120px; }
+.resumen-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
+.resumen-valor { font-size: 1.4rem; font-weight: bold; color: var(--accent-primary); }
+.ventas-grid-container { flex: 1; overflow: auto; }
+.ventas-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ventas-table th { background-color: rgba(0, 229, 255, 0.1); color: var(--color-hex-00e5ff); padding: 10px 14px; text-align: left; font-weight: 600; position: sticky; top: 0; z-index: 5; border-bottom: 1px solid rgba(0, 229, 255, 0.2); }
+.ventas-table td { padding: 8px 14px; border-bottom: 1px solid var(--color-hex-222); }
+.ventas-table tbody tr:hover { background-color: var(--bg-hover); }
+.ventas-table tbody tr:nth-child(even) { background-color: var(--color-hex-1a1a1a); }
+.ventas-table tbody tr:nth-child(odd) { background-color: var(--color-hex-161616); }
+.ventas-table .mono { font-family: var(--font-mono); font-size: 12px; }
+.ventas-table .num { text-align: right; font-family: var(--font-mono); }
+.estado-badge { padding: 3px 8px; border-radius: 2px; font-size: 11px; font-weight: 600; color: var(--color-hex-000); text-transform: uppercase; }
+.ventas-empty { text-align: center; padding: 60px; color: var(--text-muted); font-style: italic; }

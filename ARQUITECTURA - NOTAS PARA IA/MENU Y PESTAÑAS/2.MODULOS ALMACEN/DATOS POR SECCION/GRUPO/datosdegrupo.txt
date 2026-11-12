@@ -1,0 +1,4 @@
+homb - hombre
+muj - mujer
+
+TAB con H Y M

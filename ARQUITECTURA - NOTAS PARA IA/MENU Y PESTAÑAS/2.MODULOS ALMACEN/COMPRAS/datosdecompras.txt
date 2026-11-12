@@ -1,0 +1,23 @@
+comprar realizadas
+
+compra abono (exportación de stock a otra a tienda) (resta del stock y calcula por periodos deuda o ganancia respecto a estas compra/exportaciones) (los datos que se exportan se enbeben después en nuestro programa destino para que los datos puedan ser utilizados)
+
+crear compra
+
+Ver compra en solo lectura
+
+Actualizar stock.
+
+EN ESTA SECCION SE DEBE DE PODER AÑADIR LINEAS DE ARTICULOS EN UNA MISMA COMPRA PARA IR SUMANDO.
+
+LA CUADRICULA DEBE DE CONCIDIR CON LA DEL ARTICULO: POR EJEMLO:
+
+SI ESTA EN TRAJES, MOSTRAR TALLAJE DE TRAJES PARA INTRODUCIR LAS TALLAS.
+
+TAMBIEN QUE MUESTRE LOS DATOS DE CADA ARTICULO Y EL STOCK DISPONIBLE EN UNA LINEA FINAL ABAJO CUANDO EL ARTICULO ESTA SELECCIONADO.
+
+si el articulo es otro tipo de articulo, la cuadricula cambiara el tallaje a su talla correspondiente.
+
+Se deben de poder ejecutar herramientas como validas, cancelar, calcular, etc.
+
+También poder marcar como envió, abono y que estasprendas en lugar de sumarse al stock, se resten, como comentamos en otro apartado del STOCK.

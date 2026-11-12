@@ -1,0 +1,23 @@
+.logo {
+  display: block;
+  height: auto;
+  object-fit: contain;
+}
+
+.logo--login {
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
+}
+
+.logo--compact {
+  width: 108px;
+  max-height: 34px;
+  filter: brightness(0) invert(1);
+}
+
+.logo--menu {
+  width: 100%;
+  max-width: 210px;
+  filter: brightness(0) invert(1);
+}

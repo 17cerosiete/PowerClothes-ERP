@@ -1,0 +1,13 @@
+Inventario
+
+Entradas.
+
+Salidas.
+
+Ajustes.
+
+Inventario completo.
+
+Galeria de FOTOS/PS
+
+(el proyecto trae una carpeta con todos las fotos de artículos del stock, memoriza su numero de serie y la ruta de la carpeta que es una columna a su vez de datosdearticulos)

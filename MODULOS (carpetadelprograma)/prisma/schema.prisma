@@ -1,0 +1,512 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Grupo {
+  id        String    @id @default(cuid())
+  clave     String    @unique @db.VarChar(10)
+  nombre    String    @db.VarChar(50)
+  articulos Articulo[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Seccion {
+  id        String    @id @default(cuid())
+  clave     String    @unique @db.VarChar(20)
+  nombre    String    @db.VarChar(80)
+  articulos Articulo[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Color {
+  id        String    @id @default(cuid())
+  clave     String    @unique @db.VarChar(30)
+  nombre    String    @db.VarChar(80)
+  articulos Articulo[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model TipoTalla {
+  id          String             @id @default(cuid())
+  clave       String             @unique @db.VarChar(20)
+  nombre      String             @db.VarChar(80)
+  valores     TallaValor[]
+  seriesTallaValores SeriesTallaValor[]
+  articulos   Articulo[]
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+}
+
+model TallaValor {
+  id          String      @id @default(cuid())
+  valor       String      @db.VarChar(20)
+  tipoTallaId String
+  tipoTalla   TipoTalla   @relation(fields: [tipoTallaId], references: [id], onDelete: Cascade)
+  articulos   Articulo[]
+  activo      Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([tipoTallaId, valor])
+}
+
+model Temporada {
+  id        String    @id @default(cuid())
+  clave     String    @unique @db.VarChar(20)
+  nombre    String    @db.VarChar(60)
+  articulos Articulo[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Articulo {
+  id            String          @id @default(cuid())
+  codigo        String          @unique @db.VarChar(40)
+  codigoBarras  String?         @unique @db.VarChar(80)
+  nombreModelo  String          @db.VarChar(120)
+  descripcion   String?         @db.Text
+  referencia    String?         @db.VarChar(80)
+  notas         String?         @db.Text
+  precioCoste   Decimal         @db.Decimal(10, 2)
+  margenPct     Decimal?        @db.Decimal(5, 2)
+  precioVenta   Decimal?        @db.Decimal(10, 2)
+  precioRebaja  Decimal?        @db.Decimal(10, 2)
+  ivaPct        Decimal         @default(26.2) @db.Decimal(5, 2)
+  stockActual   Int             @default(0)
+  activo        Boolean         @default(true)
+  proveedor     String?         @db.VarChar(120)
+  fotoUrl       String?         @db.VarChar(255)
+  marca         String?         @db.VarChar(80)
+  colorFabricante String?       @db.VarChar(80)
+
+  grupoId       String
+  grupo         Grupo           @relation(fields: [grupoId], references: [id])
+  seccionId     String
+  seccion       Seccion         @relation(fields: [seccionId], references: [id])
+  colorId       String
+  color         Color           @relation(fields: [colorId], references: [id])
+  tipoTallaId   String
+  tipoTalla     TipoTalla       @relation(fields: [tipoTallaId], references: [id])
+  tallaValorId  String
+  tallaValor    TallaValor      @relation(fields: [tallaValorId], references: [id])
+  temporadaId   String
+  temporada     Temporada       @relation(fields: [temporadaId], references: [id])
+
+  movimientosStock MovimientoStock[]
+  lineasCompra     LineaCompra[]
+  lineasVenta      LineaVenta[]
+  reservas         Reserva[]
+  publicacionesWeb PublicacionWeb[]
+
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([codigo])
+}
+
+model MovimientoStock {
+  id          String    @id @default(cuid())
+  articuloId  String
+  articulo    Articulo  @relation(fields: [articuloId], references: [id], onDelete: Cascade)
+  tipo        String    @db.VarChar(30)
+  cantidad    Int
+  motivo      String?   @db.VarChar(120)
+  referencia  String?   @db.VarChar(120)
+  precioCoste Decimal?  @db.Decimal(10, 2)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([articuloId, createdAt])
+}
+
+model Proveedor {
+  id        String    @id @default(cuid())
+  nombre    String    @db.VarChar(120)
+  cif       String?   @db.VarChar(40)
+  email     String?   @db.VarChar(120)
+  telefono  String?   @db.VarChar(40)
+  personaContacto String? @db.VarChar(120)
+  direccion String?   @db.VarChar(255)
+  observaciones String? @db.Text
+  activo    Boolean   @default(true)
+  compras   Compra[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Compra {
+  id            String        @id @default(cuid())
+  proveedorId   String
+  proveedor     Proveedor     @relation(fields: [proveedorId], references: [id])
+  referencia    String        @db.VarChar(80)
+  total         Decimal       @db.Decimal(12, 2)
+  ivaPct        Decimal       @db.Decimal(5, 2)
+  descuentoPct  Decimal       @db.Decimal(5, 2)
+  estado        String        @default("pendiente") @db.VarChar(30)
+  lineas        LineaCompra[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model LineaCompra {
+  id            String    @id @default(cuid())
+  compraId      String
+  compra        Compra    @relation(fields: [compraId], references: [id], onDelete: Cascade)
+  articuloId    String
+  articulo      Articulo  @relation(fields: [articuloId], references: [id])
+  cantidad      Int
+  precioCoste   Decimal   @db.Decimal(10, 2)
+  descuentoPct  Decimal   @db.Decimal(5, 2) @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Venta {
+  id                String        @id @default(cuid())
+  cajaId            String?
+  caja              Caja?         @relation(fields: [cajaId], references: [id])
+  tiendaId          String?
+  tienda            Tienda?       @relation(fields: [tiendaId], references: [id])
+  dependienteId     String?
+  dependiente       Dependiente?  @relation(fields: [dependienteId], references: [id])
+  clienteId         String?
+  cliente           Cliente?      @relation(fields: [clienteId], references: [id])
+  total             Decimal       @db.Decimal(12, 2)
+  ivaPct            Decimal       @db.Decimal(5, 2)
+  descuentoPct      Decimal       @db.Decimal(5, 2)
+  estado            String        @default("pendiente") @db.VarChar(30) // pendiente, cobrada, anulada, reabierta
+  serieTicket       String        @default("GENERAL") @db.VarChar(30)
+  numeroTicket      String?       @unique @db.VarChar(80)
+  identificadorVenta String?     @unique @db.VarChar(80) // {caja}-{año}-{nº de 6 dígitos}
+  version           Int           @default(1) // versión de la venta para reabrir/corregir
+  versionOriginalId String?       @db.VarChar(80) // id de la versión original si es reabierta
+  motivoAnulacion   String?       @db.VarChar(255) // motivo de anulación
+  esRegalo          Boolean       @default(false)
+  tipoIvaVenta      String?       @db.VarChar(20) // enganche futuro para tipo de IVA de venta
+  lineas            LineaVenta[]
+  pagos             Pago[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+}
+
+model SecuenciaTicket {
+  id          String   @id @default(cuid())
+  tipo        String   @db.VarChar(30)
+  serie       String   @db.VarChar(30)
+  ultimoNumero Int     @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tipo, serie])
+}
+
+model Cliente {
+  id            String    @id @default(cuid())
+  nombre        String    @db.VarChar(120)
+  dni           String?   @unique @db.VarChar(20)
+  direccion     String?   @db.VarChar(255)
+  telefono      String?   @db.VarChar(40)
+  email         String?   @db.VarChar(120)
+  descuentoPct  Decimal   @default(0) @db.Decimal(5, 2)
+  observaciones String?   @db.Text
+  activo        Boolean   @default(true)
+  ventas        Venta[]
+  reservas      Reserva[]
+  pagos         Pago[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Usuario {
+  id             String       @id @default(cuid())
+  nombre         String       @db.VarChar(120)
+  nombreUsuario  String       @unique @db.VarChar(60)
+  rol            String       @default("operador") @db.VarChar(30)
+  passwordHash   String?      @db.VarChar(255)
+  activo         Boolean      @default(true)
+  auditorias     Auditoria[] 
+  sesiones       Sesion[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model Dependiente {
+  id          String   @id @default(cuid())
+  codigo      String   @unique @db.VarChar(10)  // 01, 02, 03...
+  nombre      String   @db.VarChar(120)
+  activo    Boolean   @default(true)
+  ventas      Venta[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Sesion {
+  id          String    @id @default(cuid())
+  usuarioId   String
+  usuario     Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique @db.VarChar(64)
+  pc          String?   @db.VarChar(120)
+  expiresAt   DateTime
+  lastSeenAt  DateTime  @default(now())
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([usuarioId, expiresAt])
+}
+
+model Caja {
+  id          String       @id @default(cuid())
+  codigo      String       @unique @db.VarChar(30)
+  nombre      String       @db.VarChar(80)
+  activa      Boolean      @default(true)
+  tiendaId    String?
+  tienda      Tienda?      @relation(fields: [tiendaId], references: [id])
+  ventas      Venta[]
+  diarias     CajaDiaria[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model CajaDiaria {
+  id              String    @id @default(cuid())
+  cajaId          String
+  caja            Caja      @relation(fields: [cajaId], references: [id])
+  fecha           DateTime  @default(now())
+  saldoInicial    Decimal   @default(0) @db.Decimal(10, 2)
+  totalEfectivo   Decimal   @default(0) @db.Decimal(10, 2)
+  totalTarjeta    Decimal   @default(0) @db.Decimal(10, 2)
+  totalVales      Decimal   @default(0) @db.Decimal(10, 2)
+  totalGlobal     Decimal   @default(0) @db.Decimal(10, 2)
+  estado          String    @default("abierta") @db.VarChar(20)
+  aperturaAt      DateTime  @default(now())
+  cierreAt        DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([cajaId, fecha])
+}
+
+model Reserva {
+  id              String    @id @default(cuid())
+  clienteId       String
+  cliente         Cliente   @relation(fields: [clienteId], references: [id])
+  articuloId      String?
+  articulo        Articulo? @relation(fields: [articuloId], references: [id])
+  descripcion     String    @db.VarChar(255)
+  cantidad        Int       @default(1)
+  estado          String    @default("pendiente") @db.VarChar(20)
+  fechaReserva    DateTime  @default(now())
+  fechaRecogida   DateTime?
+  notas           String?   @db.Text
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([clienteId])
+}
+
+model Pago {
+  id              String    @id @default(cuid())
+  clienteId       String
+  cliente         Cliente   @relation(fields: [clienteId], references: [id])
+  ventaId         String?
+  venta           Venta?    @relation(fields: [ventaId], references: [id])
+  importe         Decimal   @db.Decimal(10, 2)
+  metodoPago      String    @default("efectivo") @db.VarChar(20)
+  concepto        String    @db.VarChar(255)
+  fecha           DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+
+  @@index([clienteId])
+}
+
+model Auditoria {
+  id          String    @id @default(cuid())
+  usuarioId   String?
+  usuario     Usuario?  @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  entidad     String    @db.VarChar(50)
+  entidadId   String    @db.VarChar(80)
+  accion      String    @db.VarChar(50)
+  pc          String?   @db.VarChar(120)
+  antes       Json?
+  despues     Json?
+  createdAt   DateTime  @default(now())
+
+  @@index([entidad, entidadId, createdAt])
+  @@index([usuarioId, createdAt])
+}
+
+model TipoIva {
+  id          String   @id @default(cuid())
+  clave       String   @unique @db.VarChar(20)
+  nombre      String   @db.VarChar(60)
+  porcentaje  Decimal  @db.Decimal(5, 2)
+  activo      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Empresa {
+  id          String   @id @default(cuid())
+  nombre      String   @db.VarChar(150)
+  cif         String?  @db.VarChar(40)
+  direccion   String?  @db.VarChar(255)
+  telefono    String?  @db.VarChar(40)
+  email       String?  @db.VarChar(120)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Tienda {
+  id          String      @id @default(cuid())
+  codigo      String      @unique @db.VarChar(30)
+  nombre      String      @db.VarChar(120)
+  direccion   String?     @db.VarChar(255)
+  telefono    String?     @db.VarChar(40)
+  email       String?     @db.VarChar(120)
+  cif         String?     @db.VarChar(40)
+  pieTicket   String?     @db.Text
+  activa      Boolean     @default(true)
+  impresoras  Impresora[]
+  cajas       Caja[]
+  ventas      Venta[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Impresora {
+  id          String   @id @default(cuid())
+  codigo      String   @unique @db.VarChar(40)
+  nombre      String   @db.VarChar(120)
+  tipo        String   @db.VarChar(30)
+  conexion    String?  @db.VarChar(255)
+  activa      Boolean  @default(true)
+  tiendaId    String?
+  tienda      Tienda?  @relation(fields: [tiendaId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SeriesTallaValor {
+  id          String   @id @default(cuid())
+  tipoTallaId String
+  tipoTalla   TipoTalla @relation(fields: [tipoTallaId], references: [id], onDelete: Cascade)
+  etiqueta    String   @db.VarChar(20)
+  orden       Int      @default(0)
+  activa      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tipoTallaId, orden])
+}
+
+model LineaVenta {
+  id            String    @id @default(cuid())
+  ventaId       String
+  venta         Venta     @relation(fields: [ventaId], references: [id], onDelete: Cascade)
+  articuloId    String
+  articulo      Articulo  @relation(fields: [articuloId], references: [id])
+  cantidad      Int
+  precioVenta   Decimal   @db.Decimal(10, 2)   // precio aplicado en la venta (puede ser rebaja)
+  precioPVPOriginal Decimal? @db.Decimal(10, 2) // PVP original antes de rebaja
+  precioAplicado  Decimal?  @db.Decimal(10, 2)   // precio real aplicado en esta línea (con rebaja si aplica)
+  descuentoPct    Decimal   @db.Decimal(5, 2) @default(0)
+  vendidoEnRebaja Boolean   @default(false)   // indica si se vendió con precio de rebaja
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Web {
+  id            String         @id @default(cuid())
+  nombre        String         @unique @db.VarChar(80)
+  url           String?        @db.VarChar(255)
+  estado        String         @default("activa") @db.VarChar(20)
+  secciones     SeccionWeb[]
+  publicaciones PublicacionWeb[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model SeccionWeb {
+  id        String   @id @default(cuid())
+  webId     String
+  web       Web      @relation(fields: [webId], references: [id], onDelete: Cascade)
+  nombre    String   @db.VarChar(120)
+  orden     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  publicaciones PublicacionWeb[]
+  @@unique([webId, nombre])
+}
+
+model PublicacionWeb {
+  id           String      @id @default(cuid())
+  articuloId   String
+  articulo     Articulo    @relation(fields: [articuloId], references: [id], onDelete: Cascade)
+  webId        String
+  web          Web         @relation(fields: [webId], references: [id], onDelete: Cascade)
+  seccionWebId String?
+  seccionWeb   SeccionWeb? @relation(fields: [seccionWebId], references: [id], onDelete: SetNull)
+  estado       String      @default("borrador") @db.VarChar(20)
+  titulo       String      @db.VarChar(180)
+  descripcion  String?     @db.Text
+  atributos    Json?
+  fotos        Json?
+  precio       Decimal?    @db.Decimal(10, 2)
+  fecha        DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  @@unique([articuloId, webId])
+  @@index([webId, estado])
+}
+
+model PlantillaEtiqueta {
+  id          String   @id @default(cuid())
+  codigo      String   @unique @db.VarChar(40)
+  nombre      String   @db.VarChar(100)
+  descripcion String?  @db.Text
+  activa      Boolean  @default(true)
+  esPredeterminada Boolean @default(false)
+  tipoCodigoBarras String? @db.VarChar(30) // CODE39, CODE128, EAN13
+  anchoMM     Decimal? @db.Decimal(6, 2)
+  altoMM      Decimal? @db.Decimal(6, 2)
+  margenXMM   Decimal? @db.Decimal(6, 2)
+  margenYMM   Decimal? @db.Decimal(6, 2)
+  separacionXMM Decimal? @db.Decimal(6, 2)
+  separacionYMM Decimal? @db.Decimal(6, 2)
+  etiquetasPorHoja Int    @default(44)
+  columnas    Int      @default(4)
+  filas       Int      @default(11)
+  empezarDesde Int     @default(1)
+  calibracionXMM Decimal? @db.Decimal(6, 2)
+  calibracionYMM Decimal? @db.Decimal(6, 2)
+  fuentePrincipal String @default("Arial") @db.VarChar(60)
+  etiquetasPorRegistro Int @default(2)
+  elementos   ElementoEtiqueta[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ElementoEtiqueta {
+  id          String   @id @default(cuid())
+  plantillaId String
+  plantilla   PlantillaEtiqueta @relation(fields: [plantillaId], references: [id], onDelete: Cascade)
+  tipo        String   @db.VarChar(20) // TEXTO, CODIGO_BARRAS
+  campoEnlazado String? @db.VarChar(50) // codigoBarras, codigo, talla, nombreModelo, descripcion, referencia, temporada, precioVenta, precioRebaja, etc.
+  textoEstatico String? @db.Text
+  fuente      String   @db.VarChar(60) // Arial, Bodoni MT, etc.
+  tamano      Decimal  @db.Decimal(6, 2)
+  negrita     Boolean  @default(false)
+  posXMM      Decimal  @db.Decimal(6, 2)
+  posYMM      Decimal  @db.Decimal(6, 2)
+  alineacion  String   @db.VarChar(20) // izquierda, centro, derecha
+  anchoMM     Decimal? @db.Decimal(6, 2)
+  altoMM      Decimal? @db.Decimal(6, 2)
+  orden       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

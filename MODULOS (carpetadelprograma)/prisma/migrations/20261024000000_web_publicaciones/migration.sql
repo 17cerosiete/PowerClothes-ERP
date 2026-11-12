@@ -1,0 +1,11 @@
+CREATE TABLE "Web" ("id" TEXT NOT NULL, "nombre" VARCHAR(80) NOT NULL, "url" VARCHAR(255), "estado" VARCHAR(20) NOT NULL DEFAULT 'activa', "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "Web_pkey" PRIMARY KEY ("id"));
+CREATE UNIQUE INDEX "Web_nombre_key" ON "Web"("nombre");
+CREATE TABLE "SeccionWeb" ("id" TEXT NOT NULL, "webId" TEXT NOT NULL, "nombre" VARCHAR(120) NOT NULL, "orden" INTEGER NOT NULL DEFAULT 0, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "SeccionWeb_pkey" PRIMARY KEY ("id"));
+CREATE UNIQUE INDEX "SeccionWeb_webId_nombre_key" ON "SeccionWeb"("webId", "nombre");
+ALTER TABLE "SeccionWeb" ADD CONSTRAINT "SeccionWeb_webId_fkey" FOREIGN KEY ("webId") REFERENCES "Web"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+CREATE TABLE "PublicacionWeb" ("id" TEXT NOT NULL, "articuloId" TEXT NOT NULL, "webId" TEXT NOT NULL, "seccionWebId" TEXT, "estado" VARCHAR(20) NOT NULL DEFAULT 'borrador', "titulo" VARCHAR(180) NOT NULL, "descripcion" TEXT, "atributos" JSONB, "fotos" JSONB, "precio" DECIMAL(10,2), "fecha" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "PublicacionWeb_pkey" PRIMARY KEY ("id"));
+CREATE UNIQUE INDEX "PublicacionWeb_articuloId_webId_key" ON "PublicacionWeb"("articuloId", "webId");
+CREATE INDEX "PublicacionWeb_webId_estado_idx" ON "PublicacionWeb"("webId", "estado");
+ALTER TABLE "PublicacionWeb" ADD CONSTRAINT "PublicacionWeb_articuloId_fkey" FOREIGN KEY ("articuloId") REFERENCES "Articulo"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "PublicacionWeb" ADD CONSTRAINT "PublicacionWeb_webId_fkey" FOREIGN KEY ("webId") REFERENCES "Web"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "PublicacionWeb" ADD CONSTRAINT "PublicacionWeb_seccionWebId_fkey" FOREIGN KEY ("seccionWebId") REFERENCES "SeccionWeb"("id") ON DELETE SET NULL ON UPDATE CASCADE;

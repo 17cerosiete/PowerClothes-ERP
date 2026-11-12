@@ -1,0 +1,25 @@
+.clientes-container { display: flex; flex-direction: column; height: 100%; width: 100%; background-color: var(--bg-primary); color: var(--text-primary); }
+.clientes-toolbar { display: flex; gap: 12px; padding: 12px 16px; background-color: var(--bg-secondary); border-bottom: 1px solid var(--border-color); align-items: center; }
+.clientes-busqueda { flex: 1; max-width: 400px; }
+.clientes-grid-container { flex: 1; overflow: auto; }
+.clientes-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.clientes-table th { background-color: var(--accent-muted); color: var(--accent-primary); padding: 10px 14px; text-align: left; font-weight: 600; position: sticky; top: 0; z-index: 5; border-bottom: 2px solid var(--accent-primary); }
+.clientes-table td { padding: 8px 14px; border-bottom: 1px solid var(--border-color); }
+.clientes-table tbody tr:hover { background-color: var(--bg-hover); cursor: pointer; }
+.clientes-table tbody tr:nth-child(even) { background-color: var(--bg-tertiary); }
+.clientes-table .mono { font-family: var(--font-mono); font-size: 12px; }
+.clientes-table .num { text-align: right; font-family: var(--font-mono); }
+.clientes-empty { text-align: center; padding: 60px; color: var(--text-muted); font-style: italic; }
+.clientes-statusbar { display: flex; gap: 16px; padding: 8px 16px; background-color: var(--bg-secondary); border-top: 1px solid var(--border-color); font-size: 12px; color: var(--text-muted); }
+.btn-sm { padding: 4px 8px; font-size: 11px; }
+.cliente-detalle-modal { max-width: 700px; }
+.cliente-detalle-info { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 12px; background-color: var(--bg-tertiary); border-radius: var(--radius-md); margin-bottom: 16px; }
+.cliente-detalle-info p { margin: 4px 0; font-size: 13px; }
+.cliente-reservas, .cliente-pagos { margin-bottom: 16px; }
+.cliente-reservas h3, .cliente-pagos h3 { color: var(--accent-primary); font-size: 14px; margin: 0 0 8px 0; }
+.mini-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.mini-table th { background-color: var(--accent-muted); color: var(--accent-primary); padding: 6px 10px; text-align: left; font-weight: 600; border-bottom: 2px solid var(--accent-primary); }
+.mini-table td { padding: 6px 10px; border-bottom: 1px solid var(--border-color); }
+.mini-table .mono { font-family: var(--font-mono); font-size: 11px; }
+.mini-table .num { text-align: right; font-family: var(--font-mono); }
+.empty-small { color: var(--text-muted); font-style: italic; font-size: 12px; padding: 8px 0; }

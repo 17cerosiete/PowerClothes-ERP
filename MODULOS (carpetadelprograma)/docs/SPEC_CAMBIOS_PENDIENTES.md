@@ -1,0 +1,22 @@
+# Cambios pendientes de estructura
+
+Este documento separa el trabajo ya realizado de las propuestas que aún requieren una decisión del usuario.
+
+## Cerrado
+
+- Registro de módulos, rutas, teclas y plantillas en `apps/PowerClothes-POS/src/spec/estructura.json`.
+- Router con pila; los menús conservan selección y path de submenú.
+- Informes, Inventario y las vistas existentes de Parámetros se abren mediante rutas registradas, sin selector de pestañas interno.
+- `PantallaListado` virtualizada aplicada a listados principales y detalles tabulares existentes.
+- Paleta centralizada en `apps/PowerClothes-POS/src/estilos/tokens.css`; `npm run lint-estilos` pasa.
+- Logo SVG único y generación de ICO desde el mismo activo.
+- `npm run comparar-ui` genera capturas Electron y comparativas para las cuatro referencias disponibles. La comparación de Parámetros se omite por instrucción del usuario.
+
+## Pendiente
+
+- Catálogos, Series de tallas y Preferencias específicas no tienen pantallas independientes existentes; permanecen marcadas como pendientes y ocultas/no navegables.
+- Aplicar confirmación de cambios sin guardar de forma uniforme a todos los formularios.
+- Completar la adaptación de Consola y del diseñador de etiquetas a plantillas comunes si sus controles lo permiten sin alterar su flujo especializado.
+- Hacer pasadas visuales adicionales de ajuste tras aportar fotos de menú/producto; la comparación actual documenta las diferencias restantes en `docs/comparativas/README.md`.
+
+La estructura no debe ampliarse con nuevas pantallas sin orden explícita del usuario.

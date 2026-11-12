@@ -1,0 +1,15 @@
+Crear tickets para imprimir.
+
+Crear albaranes para exportar.
+
+Crear facturas para exportar.
+
+Convertir albarán en factura.
+
+Reimprimir.
+
+Duplicar.
+
+Anular.
+
+Ticket Regalo (sin precio)

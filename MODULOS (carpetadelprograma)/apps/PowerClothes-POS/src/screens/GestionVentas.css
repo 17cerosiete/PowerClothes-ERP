@@ -1,0 +1,35 @@
+.gestion-cajas-container, .gestion-ventas-container { display: flex; flex-direction: column; height: 100%; width: 100%; background-color: var(--bg-primary); color: var(--text-primary); }
+.gestion-cajas-toolbar, .gestion-ventas-toolbar { display: flex; gap: 12px; padding: 12px 16px; background-color: var(--bg-secondary); border-bottom: 1px solid var(--border-color); align-items: center; }
+.gestion-cajas-toolbar h2, .gestion-ventas-toolbar h2 { margin: 0; color: var(--color-hex-00e5ff); font-size: 1.2rem; flex: 1; }
+.filtros { display: flex; gap: 4px; }
+.filtro-btn { padding: 6px 14px; background: var(--bg-elevated); border: 1px solid var(--border-color); color: var(--text-secondary); border-radius: 2px; cursor: pointer; font-size: 12px; }
+.filtro-btn.active { background: var(--accent-muted); border-color: var(--accent-primary); color: var(--accent-secondary); }
+.gestion-cajas-resumen, .gestion-ventas-resumen { display: flex; gap: 12px; padding: 12px 16px; background-color: var(--color-hex-16161a); border-bottom: 1px solid var(--border-color); }
+.gestion-cajas-grid-container, .gestion-ventas-grid-container { flex: 1; min-height: 0; overflow: auto; }
+.gestion-ventas-grids { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.gestion-ventas-listado-principal { flex: 1; min-height: 0; }
+.gestion-ventas-grids.con-lineas .gestion-ventas-listado-principal { flex: 0 0 58%; }
+.gestion-ventas-listado-lineas { flex: 1; min-height: 0; border-top: 1px solid var(--linea-grid); }
+.gestion-cajas-table, .gestion-ventas-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gestion-cajas-table th, .gestion-ventas-table th { background-color: rgba(0, 229, 255, 0.1); color: var(--color-hex-00e5ff); padding: 10px 14px; text-align: left; font-weight: 600; position: sticky; top: 0; z-index: 5; border-bottom: 1px solid rgba(0, 229, 255, 0.2); }
+.gestion-cajas-table td, .gestion-ventas-table td { padding: 8px 14px; border-bottom: 1px solid var(--color-hex-222); }
+.gestion-cajas-table tbody tr:hover, .gestion-ventas-table tbody tr:hover { background-color: var(--bg-hover); cursor: pointer; }
+.gestion-cajas-table tbody tr:nth-child(even), .gestion-ventas-table tbody tr:nth-child(even) { background-color: var(--color-hex-1a1a1a); }
+.gestion-cajas-table tbody tr:nth-child(odd), .gestion-ventas-table tbody tr:nth-child(odd) { background-color: var(--color-hex-161616); }
+.gestion-cajas-table .mono, .gestion-ventas-table .mono { font-family: var(--font-mono); font-size: 12px; }
+.gestion-cajas-table .num, .gestion-ventas-table .num { text-align: right; font-family: var(--font-mono); }
+.gestion-cajas-table .total { color: var(--color-hex-4caf50); font-weight: bold; }
+.estado-badge { padding: 3px 8px; border-radius: 2px; font-size: 11px; font-weight: 600; color: var(--color-hex-000); text-transform: uppercase; }
+.gestion-cajas-empty, .gestion-ventas-empty { text-align: center; padding: 60px; color: var(--text-muted); font-style: italic; }
+.gestion-cajas-table small { color: var(--text-muted); font-size: 11px; }
+.detalle-venta { background-color: var(--color-hex-1a1a25) !important; }
+.detalle-venta:hover { background-color: var(--color-hex-1a1a25) !important; }
+.detalle-table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0; }
+.detalle-table th { background-color: rgba(0, 229, 255, 0.05); color: var(--color-hex-00e5ff); padding: 6px 10px; text-align: left; font-weight: 600; border-bottom: 1px solid var(--color-hex-333); }
+.detalle-table td { padding: 6px 10px; border-bottom: 1px solid var(--color-hex-222); }
+.detalle-table .mono { font-family: var(--font-mono); font-size: 11px; }
+.detalle-table .num { text-align: right; font-family: var(--font-mono); }
+.estado-validada { background-color: var(--color-hex-4caf50); }
+.estado-pendiente { background-color: var(--color-hex-ff9800); }
+.estado-anulada { background-color: var(--color-hex-f44336); }
+.estado-abonada { background-color: var(--color-hex-9c27b0); }

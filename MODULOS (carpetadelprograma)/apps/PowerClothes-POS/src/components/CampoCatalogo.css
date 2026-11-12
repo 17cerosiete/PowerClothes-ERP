@@ -1,0 +1,9 @@
+.campo-catalogo { position: relative; }
+.campo-catalogo > .input { width: 100%; }
+.campo-catalogo__pista { display: block; color: var(--text-muted); margin-top: 3px; font-size: 10px; }
+.campo-catalogo--aviso { border-color: var(--color-warning); background: var(--color-hex-fff8df); }
+.campo-catalogo__menu { position: absolute; z-index: 30; top: calc(100% - 16px); left: 0; right: 0; max-height: 220px; overflow: auto; background: white; border: 1px solid var(--border-accent); box-shadow: var(--shadow-md); border-radius: var(--radius-sm); }
+.campo-catalogo__menu button { display: block; width: 100%; padding: 8px; text-align: left; background: white; border: 0; cursor: pointer; }
+.campo-catalogo__menu button.activo, .campo-catalogo__menu button:hover { background: var(--accent-muted); }
+.campo-catalogo__menu kbd { color: var(--text-secondary); }
+.campo-catalogo__sin-resultados { padding: 9px; color: var(--color-hex-8a6500); }

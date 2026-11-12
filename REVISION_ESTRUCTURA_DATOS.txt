@@ -1,0 +1,133 @@
+REVISIÓN ESTRUCTURA DE DATOS - PowerClothes ERP
+==================================================
+
+MODELO ARTICULO (Prisma - BD)
+-----------------------------
+codigo          String (unique)     - Código único del artículo
+codigoBarras    String? (unique)   - Auto-generado: 600001, 600002... (6 dígitos, empieza por 6)
+nombreModelo    String              - Nombre/modelo del artículo
+descripcion     String?             - Descripción larga
+referencia      String?             - Referencia del fabricante (REF-001, etc.)
+notas           String?             - Notas libres (no se usan en consultas)
+precioCoste     Decimal             - Precio de compra al proveedor
+margenPct       Decimal?            - Porcentaje de margen (calculado)
+precioVenta     Decimal?            - Precio de venta al público
+precioRebaja    Decimal?            - Precio rebajado (si activo, se ve en POS)
+ivaPct          Decimal (def:26.2)  - Porcentaje IVA (defecto 26.2%)
+stockActual     Int                 - Stock actual (modificado solo por movimientos)
+activo          Boolean (def:true)  - Activo/inactivo
+proveedor       String?             - Nombre del proveedor
+fotoUrl         String?             - Ruta de la foto
+marca           String?             - Marca del artículo
+colorFabricante String?             - Color según fabricante
+
+RELACIONES (catálogos):
+  grupo         → Grupo (H/M/N)
+  seccion       → Seccion (CAZ/CAM/PNT/VST/ZAP)
+  color         → Color (NEG/BLA/AZU/ROJ/VER/GRA/MOR)
+  tipoTalla     → TipoTalla (AME/AMG/CAL/NUM/LR/U)
+  tallaValor    → TallaValor (25,26,27... / XXS,XS,S,M,L...)
+  temporada     → Temporada (I26/V26/O25)
+
+RELACIONES INVERTIDAS:
+  movimientosStock  → MovimientoStock[]
+  lineasCompra      → LineaCompra[]
+  lineasVenta       → LineaVenta[]
+
+CAMPOS SISTEMA:
+  id            String (cuid)
+  createdAt     DateTime
+  updatedAt     DateTime
+
+-------------------------------------------
+PLANTILLA IMPORTACIÓN CSV (columnas orden)
+-------------------------------------------
+modelo, color_fabricante, proveedor, marca, temporada, seccion, series, grupo, color, referencia, notas, precio_compra, iva, precio_venta, precio_rebaja, ruta_foto
+
+-------------------------------------------
+FORMATO COMPRA (LineaCompra)
+-------------------------------------------
+Compra:
+  proveedorId     → Proveedor
+  referencia      → String (CMP-XXXXXXXX)
+  total           → Decimal (calculado)
+  ivaPct          → Decimal
+  descuentoPct    → Decimal
+  estado          → String (pendiente/validada/anulada/abonada)
+  lineas          → LineaCompra[]
+
+LineaCompra:
+  articuloId      → Articulo
+  cantidad        → Int
+  precioCoste     → Decimal
+  descuentoPct    → Decimal
+
+-------------------------------------------
+FORMATO VENTA (LineaVenta)
+-------------------------------------------
+Venta:
+  cajaId          → Caja
+  clienteId       → Cliente?
+  total           → Decimal (calculado por domain)
+  ivaPct          → Decimal
+  descuentoPct    → Decimal
+  estado          → String (pendiente/validada/anulada/abonada)
+  serieTicket     → String (GENERAL)
+  numeroTicket    → String? (TIC-GENERAL-00000001)
+  esRegalo        → Boolean
+  lineas          → LineaVenta[]
+
+LineaVenta:
+  articuloId      → Articulo
+  cantidad        → Int
+  precioVenta     → Decimal
+  descuentoPct    → Decimal
+
+-------------------------------------------
+CAJA DIARIA (Gestión de Cajas)
+-------------------------------------------
+cajaId          → Caja
+fecha           → DateTime
+saldoInicial    → Decimal (cambio/monedas al abrir)
+totalEfectivo   → Decimal
+totalTarjeta    → Decimal
+totalVales      → Decimal
+totalGlobal     → Decimal
+estado          → String (abierta/cerrada)
+aperturaAt      → DateTime
+cierreAt        → DateTime?
+
+-------------------------------------------
+VERIFICACIÓN DE INTEGRIDAD
+-------------------------------------------
+✅ Articulo: Todos los campos presentes en BD, parser CSV, UI crear/editar, UI listado
+✅ Compra: Proveedor, referencia, total, IVA, estado, líneas con artículo/cantidad/precio
+✅ Venta: Caja, cliente, total, IVA, ticket, estado, líneas con artículo/cantidad/precio/descuento
+✅ CajaDiaria: Caja, fecha, saldo inicial, totales por método, estado, apertura/cierre
+✅ Catálogos: Grupo, Sección, Color, TipoTalla, TallaValor, Temporada - todos con relaciones
+✅ Importación: CSV parser acepta nuevos nombres de columnas (modelo, series, precio_rebaja, etc.)
+✅ Exportación: CSV/Excel incluyen todos los campos
+✅ Auto-codigo-barras: 600001, 600002... (6 dígitos, empieza por 6)
+✅ IVA por defecto: 26.2%
+
+-------------------------------------------
+FLUJO DE DATOS
+-------------------------------------------
+1. Crear Artículo → Auto-genera codigoBarras (600001+), IVA=26.2%
+2. Crear Compra → Selecciona proveedor + líneas de artículos
+3. Validar Compra → Stock++ (movimiento ENTRADA), estado=validada
+4. Imprimir Etiquetas → PDF 44 etiquetas/A4 (solo compras validadas)
+5. Abrir Caja → Registra saldo inicial (cambio)
+6. Venta en POS → Busca artículo por código/barcode, añade líneas
+7. Cobrar Venta → POST /ventas → estado=pendiente → PUT /validar → estado=validada, stock--
+8. Cerrar Caja → Calcula totales ventas día, estado=cerrada
+
+-------------------------------------------
+NOTAS IMPORTANTES
+-------------------------------------------
+- El proveedor se auto-rellena en compras (no se puede cambiar por artículo)
+- Las notas son campo libre, no se usan en consultas ni lógica
+- precioRebaja: si está marcado, en POS se ve el precio rebajado
+- El código de barras es único y auto-incrementable
+- Solo se puede tener 1 caja abierta por caja física a la vez
+- Los movimientos de stock son automáticos (no edición manual)

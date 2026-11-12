@@ -1,0 +1,275 @@
+/* ============================================================
+   SHELL - TEMA CLARO
+   ============================================================ */
+
+.shell-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100vw;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  overflow: hidden;
+}
+
+/* ====== Barra superior de módulos ====== */
+.shell-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 var(--alto-modulos);
+  height: var(--alto-modulos);
+  padding: 0 18px;
+  background: var(--barra-modulos);
+  color: var(--texto-inverso);
+  border-bottom: 0;
+  z-index: 10;
+}
+
+.shell-brand {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 112px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.brand-power {
+  color: var(--accent-primary);
+}
+
+.brand-clothes {
+  color: var(--text-primary);
+}
+
+.brand-erp {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+  border: 1px solid var(--border-color);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+
+/* Navegación de módulos (icono arriba, texto abajo) */
+.shell-nav {
+  display: flex;
+  gap: 0;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.shell-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.module-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 112px;
+  min-width: 112px;
+  height: var(--alto-modulos);
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--texto-inverso);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.module-btn:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.module-btn:active {
+  transform: scale(0.96);
+}
+
+.module-btn--active {
+  background: var(--cab-grid);
+  border-bottom: 3px solid var(--azul);
+  color: var(--texto-inverso);
+  box-shadow: none;
+}
+
+.module-btn__icon {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.module-btn__label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.module-btn__shortcut {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  background: transparent;
+  color: var(--texto-inverso);
+  padding: 1px 4px;
+  border-radius: 2px;
+}
+
+.module-btn--active .module-btn__shortcut {
+  background: transparent;
+}
+
+.shell-user-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.logout-btn {
+  background-color: var(--color-danger);
+  color: var(--color-hex-ffffff);
+  border: none;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  transition: all var(--transition-fast);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.logout-btn:hover {
+  background-color: var(--color-hex-c82333);
+}
+
+/* ====== Sub-pestañas del POS (dentro del módulo) ====== */
+.pos-sub-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 16px;
+  background-color: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.pos-sub-tab {
+  padding: 8px 16px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 13px;
+  transition: all var(--transition-fast);
+}
+
+.pos-sub-tab:hover {
+  background-color: var(--bg-hover);
+}
+
+.pos-sub-tab.active {
+  background-color: var(--bg-secondary);
+  border-color: var(--border-color);
+  border-bottom-color: var(--bg-secondary);
+  color: var(--accent-primary);
+}
+
+.pos-sub-tab .kbd {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+/* ====== Área de contenido ====== */
+.shell-content {
+  flex: 1;
+  overflow-y: auto;
+  background-color: var(--bg-primary);
+  padding: 0;
+}
+
+/* ====== Barra de estado inferior ====== */
+.shell-statusbar {
+  height: 28px;
+  background-color: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  z-index: 10;
+}
+
+.statusbar-left,
+.statusbar-center,
+.statusbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.statusbar-center {
+  flex: 1;
+  justify-content: center;
+}
+
+.status-separator {
+  color: var(--border-color);
+}
+
+.status-item {
+  display: flex;
+  align-items: center;
+}
+
+.connection-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.indicator-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.connection-indicator.online .indicator-dot {
+  background-color: var(--color-success);
+  box-shadow: 0 0 5px rgba(40, 167, 69, 0.5);
+}
+
+.connection-indicator.offline .indicator-dot {
+  background-color: var(--color-danger);
+  box-shadow: 0 0 5px rgba(220, 53, 69, 0.5);
+}
+
+.connection-indicator.online {
+  color: var(--color-success);
+}
+
+.connection-indicator.offline {
+  color: var(--color-danger);
+}
+
+.status-clock {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  background-color: var(--bg-tertiary);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}

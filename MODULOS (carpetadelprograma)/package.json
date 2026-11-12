@@ -1,0 +1,34 @@
+{
+  "name": "powerclothes",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev --workspace @powerclothes/server",
+    "dev:server-api": "npm run start:dev --workspace @powerclothes/server",
+    "build:server": "npm run build:domain && npm run build --workspace @powerclothes/server",
+    "build:server-api": "npm run build:domain && npm run build:api --workspace @powerclothes/server",
+    "build:domain": "npm run build --workspace @powerclothes/domain",
+    "build": "npm run build:server-api",
+    "test:domain": "npm run test --workspace @powerclothes/domain",
+    "validar-spec": "node tools/validar-spec.mjs",
+    "lint-estilos": "node tools/lint-estilos.mjs",
+    "comparar-ui": "node tools/comparar-ui.mjs",
+    "test:navigation": "node apps/PowerClothes-POS/src/navigation/navigationState.test.mjs",
+    "test:flow-compra-etiquetas": "node tools/test-flow-compra-etiquetas.mjs",
+    "db:seed": "node prisma/seed.js",
+    "db:seed-series": "node prisma/seed-series-tallas.js"
+  },
+  "devDependencies": {
+    "@prisma/client": "^7.9.1",
+    "dotenv": "^17.0.0",
+    "prisma": "^7.9.1"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.9.1",
+    "@types/pdfkit": "^0.17.6",
+    "pdfkit": "^0.19.1"
+  }
+}

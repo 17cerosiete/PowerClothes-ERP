@@ -1,0 +1,15 @@
+Debe de existir un sistema desde el que poder dar Ordenes y crear automatizaciones:
+
+Cada noche (por ejemplo)
+
+Backup
+
+Optimizar BD
+
+Exportar CSV
+
+Enviar estadísticas
+
+embeber datos
+
+enviar datos

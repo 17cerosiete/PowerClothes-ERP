@@ -1,0 +1,11 @@
+.configuracion-container { display: flex; height: 100%; width: 100%; background-color: var(--bg-primary); color: var(--text-primary); }
+.configuracion-content { flex: 1; padding: 18px; overflow: auto; }
+.config-section h2 { margin: 0 0 8px 0; color: var(--color-hex-00e5ff); font-size: 1.3rem; }
+.config-desc { color: var(--text-muted); font-size: 13px; margin-bottom: 20px; }
+.iva-list { display: flex; flex-direction: column; gap: 8px; max-width: 400px; }
+.iva-item { display: flex; align-items: center; gap: 12px; padding: 10px; background-color: var(--color-hex-1a1a1a); border-radius: 0; border: 1px solid var(--color-hex-333); }
+.iva-clave { font-family: var(--font-mono); font-weight: bold; color: var(--accent-primary); min-width: 60px; }
+.iva-nombre { flex: 1; font-size: 13px; }
+.iva-valor { width: 70px !important; text-align: right; }
+.iva-pct { color: var(--text-muted); }
+.rol-badge { padding: 3px 8px; border-radius: 0; font-size: 11px; font-weight: 600; background-color: var(--color-hex-1a237e); color: var(--color-hex-536dfe); text-transform: uppercase; }

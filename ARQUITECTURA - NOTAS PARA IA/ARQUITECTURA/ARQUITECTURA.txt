@@ -1,0 +1,13 @@
+programa Servidor
+
+ ├── PostgreSQL
+ ├── API
+ ├── Consola
+ ├── Automatizaciones
+ ├── Backups
+ └── Logs
+
+↓
+
+programa Cliente / ADMINISTRADOR - CON LOGIN Y ROL DE USUARIO PARA EL USO.
+

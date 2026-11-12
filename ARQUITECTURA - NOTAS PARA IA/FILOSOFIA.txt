@@ -1,0 +1,75 @@
+Filosofía
+
+El ERP debe ser:
+
+extremadamente rápido
+orientado al teclado
+mínimo número de clics
+modular
+preparado para IA Y DESARROLLO / CREAR EN ESTE ARCHIVO FILOSOFIA UN MAPA DE LA APP ENTENDIBLE POR IA PARA U NFUTURO DESARROLLO.
+preparado para instalar un programa cliente en varias tiendas o puntos de venta y que respeten su respectivo servidor
+preparado para automatización
+preparado para importar y exportar datos
+preparado para crecer durante años
+
+----------------------------------------------------------------
+
+El ERP debe disponer de un motor de cálculo interno.
+
+Debe soportar:
+
++
+
+-
+
+*
+
+/
+
+%
+
+IVA
+
+SIN IVA
+
+Redondeos
+
+Descuentos
+
+Recargos
+
+(ejemplo:)
+
+Precio coste
+
+20 €
+
+Margen
+
+50 %
+
+↓
+
+Precio venta
+
+30 €
+----------------------------------------------------------------
+
+No se pretende crear un ERP genérico.
+
+Se pretende crear el mejor ERP posible para una tienda de ropa.
+----------------------------------------------------------------
+
+LOGS:
+
+Usuario
+
+Hora
+
+PC
+
+Operación
+
+Antes
+
+Después

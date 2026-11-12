@@ -1,0 +1,5 @@
+Estos son los tipos de prenda que existen.
+
+Al dar de alta un nuevo modelo se ha de elegir entre todos los campos.
+
+Como en las carpetas anteriores: color, grupo, etc

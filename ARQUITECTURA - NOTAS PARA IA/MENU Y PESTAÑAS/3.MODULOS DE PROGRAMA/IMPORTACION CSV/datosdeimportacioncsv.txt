@@ -1,0 +1,9 @@
+debe aceptar
+
+CSV
+
+Excel
+
+UTF8
+
+ANSI

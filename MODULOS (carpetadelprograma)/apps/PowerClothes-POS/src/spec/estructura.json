@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "inicio": "punto-venta",
+  "plantillas": ["PantallaMenu", "PantallaListado", "PantallaFicha", "PantallaTPV", "Dialogo"],
+  "pantallas": [
+    { "ruta": "pos/venta", "plantilla": "PantallaTPV", "esc": "cierra-transitorios-confirma-ticket-vuelve-menu" },
+    { "ruta": "pos/ventas", "plantilla": "PantallaListado", "esc": "cierra-transitorios-confirma-cambios-vuelve-menu" },
+    { "ruta": "pos/cajas", "plantilla": "PantallaListado", "esc": "cierra-transitorios-confirma-cambios-vuelve-menu" },
+    { "ruta": "pos/recientes", "plantilla": "PantallaListado", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "clientes", "plantilla": "PantallaListado", "esc": "cierra-transitorios-confirma-cambios-vuelve-menu" },
+    { "ruta": "almacen/articulos", "plantilla": "PantallaListado", "esc": "cierra-transitorios-confirma-cambios-vuelve-menu" },
+    { "ruta": "almacen/compras", "plantilla": "PantallaListado", "esc": "cierra-transitorios-confirma-cambios-vuelve-menu" },
+    { "ruta": "almacen/compras/nueva", "plantilla": "Dialogo", "esc": "cierra-transitorios-confirma-cambios-vuelve-menu" },
+    { "ruta": "almacen/compras/etiquetas", "plantilla": "Dialogo", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "almacen/proveedores", "plantilla": "PantallaListado", "esc": "cierra-transitorios-confirma-cambios-vuelve-menu" },
+    { "ruta": "almacen/inventario/completo", "plantilla": "PantallaListado", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "almacen/inventario/entradas", "plantilla": "PantallaListado", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "almacen/inventario/salidas", "plantilla": "PantallaListado", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "almacen/inventario/ajustes", "plantilla": "PantallaListado", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "informes", "plantilla": "PantallaListado", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "informes/ventas", "plantilla": "PantallaListado", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "informes/compras", "plantilla": "PantallaListado", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "informes/stock", "plantilla": "PantallaListado", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "web", "plantilla": "PantallaListado", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "web/articulos", "plantilla": "PantallaListado", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "web/preparar", "plantilla": "Dialogo", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "galeria", "plantilla": "PantallaListado", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "consola", "plantilla": "PantallaListado", "esc": "cierra-transitorios-vuelve-menu" },
+    { "ruta": "parametros/tiendas", "plantilla": "PantallaListado", "esc": "cierra-transitorios-confirma-cambios-vuelve-menu" },
+    { "ruta": "parametros/dependientes", "plantilla": "PantallaListado", "esc": "cierra-transitorios-confirma-cambios-vuelve-menu" },
+    { "ruta": "parametros/impresoras", "plantilla": "PantallaListado", "esc": "cierra-transitorios-confirma-cambios-vuelve-menu" },
+    { "ruta": "parametros/etiquetas", "plantilla": "PantallaFicha", "esc": "cierra-transitorios-confirma-cambios-vuelve-menu" },
+    { "ruta": "parametros/iva", "plantilla": "PantallaListado", "esc": "cierra-transitorios-confirma-cambios-vuelve-menu" },
+    { "ruta": "parametros/usuarios", "plantilla": "PantallaListado", "esc": "cierra-transitorios-confirma-cambios-vuelve-menu" },
+    { "ruta": "parametros/empresa", "plantilla": "PantallaListado", "esc": "cierra-transitorios-confirma-cambios-vuelve-menu" }
+  ],
+  "modulos": [
+    { "clave": "punto-venta", "titulo": "Punto de Venta", "atajo": "Alt+1", "icono": "store", "imagen": "assets/imagenes/menu/punto_venta.jpg", "menu": [
+      { "tecla": "F1", "titulo": "Punto de Venta", "ruta": "pos/venta" }, { "tecla": "F2", "titulo": "Gestión de Ventas", "ruta": "pos/ventas" }, { "tecla": "F3", "titulo": "Gestión de Cajas", "ruta": "pos/cajas" }, { "tecla": "F4", "titulo": "Artículos Vendidos Recientes", "ruta": "pos/recientes" }, { "tecla": "F5", "titulo": "Gestión de Clientes", "ruta": "clientes" }
+    ] },
+    { "clave": "almacen", "titulo": "Almacén", "atajo": "Alt+2", "icono": "warehouse", "imagen": "assets/imagenes/menu/almacen.jpg", "menu": [
+      { "tecla": "F1", "titulo": "Artículos", "ruta": "almacen/articulos" }, { "tecla": "F2", "titulo": "Compras", "submenu": [ { "tecla": "F1", "titulo": "Crear compra", "ruta": "almacen/compras/nueva" }, { "tecla": "F2", "titulo": "Imprimir / Listar", "ruta": "almacen/compras" }, { "tecla": "F3", "titulo": "Imprimir etiquetas", "ruta": "almacen/compras/etiquetas" } ] }, { "tecla": "F3", "titulo": "Proveedores", "ruta": "almacen/proveedores" }, { "tecla": "F4", "titulo": "Inventario", "submenu": [ { "tecla": "F1", "titulo": "Completo", "ruta": "almacen/inventario/completo" }, { "tecla": "F2", "titulo": "Entradas", "ruta": "almacen/inventario/entradas" }, { "tecla": "F3", "titulo": "Salidas", "ruta": "almacen/inventario/salidas" }, { "tecla": "F4", "titulo": "Ajustes", "ruta": "almacen/inventario/ajustes" } ] }
+    ] },
+    { "clave": "informes", "titulo": "Informes", "atajo": "Alt+3", "icono": "chart-no-axes-column", "imagen": "assets/imagenes/menu/informes.jpg", "menu": [ { "tecla": "F1", "titulo": "Resumen", "ruta": "informes" }, { "tecla": "F2", "titulo": "Ventas", "ruta": "informes/ventas" }, { "tecla": "F3", "titulo": "Compras", "ruta": "informes/compras" }, { "tecla": "F4", "titulo": "Stock", "ruta": "informes/stock" } ] },
+    { "clave": "web", "titulo": "Web", "atajo": "Alt+4", "icono": "globe", "imagen": "assets/imagenes/menu/web.jpg", "menu": [ { "tecla": "F1", "titulo": "Webs", "ruta": "web" }, { "tecla": "F2", "titulo": "Artículos en la web", "ruta": "web/articulos" }, { "tecla": "F3", "titulo": "Mandar a la WEB", "ruta": "web/preparar" }, { "tecla": "F4", "titulo": "Galería", "ruta": "galeria" } ] },
+    { "clave": "consola", "titulo": "Consola", "atajo": "Alt+5", "icono": "terminal", "imagen": "assets/imagenes/menu/consola.jpg", "menu": [ { "tecla": "F1", "titulo": "Alta rápida de artículos", "ruta": "consola" } ] },
+    { "clave": "parametros", "titulo": "Parámetros", "atajo": "Alt+6", "icono": "settings", "imagen": "assets/imagenes/menu/parametros.jpg", "menu": [ { "tecla": "F1", "titulo": "Catálogos", "pendiente": true }, { "tecla": "F2", "titulo": "Series de tallas", "pendiente": true }, { "tecla": "F3", "titulo": "Tiendas", "ruta": "parametros/tiendas" }, { "tecla": "F4", "titulo": "Dependientes y accesos", "ruta": "parametros/dependientes" }, { "tecla": "F5", "titulo": "Periféricos", "ruta": "parametros/impresoras" }, { "tecla": "F6", "titulo": "Plantillas", "ruta": "parametros/etiquetas" }, { "tecla": "F7", "titulo": "Preferencias generales", "pendiente": true }, { "tecla": "F8", "titulo": "Tipos de IVA", "ruta": "parametros/iva" }, { "tecla": "F9", "titulo": "Usuarios", "ruta": "parametros/usuarios" }, { "tecla": "F10", "titulo": "Empresa", "ruta": "parametros/empresa" } ] }
+  ],
+  "pendientes": ["Catálogos de configuración", "Series de tallas", "Preferencias generales específicas"]
+}

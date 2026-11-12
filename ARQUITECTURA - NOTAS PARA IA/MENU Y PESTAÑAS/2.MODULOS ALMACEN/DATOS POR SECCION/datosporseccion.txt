@@ -1,0 +1,10 @@
+En Articulos se Asignan valores a los campos.
+
+Pero estos campos tienen que tener un significado y Orden.
+En esta carpeta te muestro los registros existentes de esos datos. 
+Sus naturalezas: Hombre/Mujer, etc.
+
+ESTOS DATOS SON LOS QUE IRAN EN COLUMNAS EXPORTABLES E IMPORTABLES DEL CSV Y SON EL ESQUELETO DE CADA ARTICULO
+
+SE DEBEN DE PODER INTERPRETAR LOS DATOS EN LOS PROGRAMAS
+Y QUE SEA SENCILLO PARA QUE UNA IA PUEDA DETERMINAR QUE TIPO DE PRENDA ES UNA FOTO POR EJEMPLO Y SE PUEDA AUTOGENERAR EL CSV PARA SUBIR LOS ARTICULOS.

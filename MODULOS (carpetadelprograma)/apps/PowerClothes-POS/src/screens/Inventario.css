@@ -1,0 +1,18 @@
+.inventario-container { display: flex; flex-direction: column; height: 100%; width: 100%; background-color: var(--bg-primary); color: var(--text-primary); }
+.inventario-toolbar { display: flex; gap: 12px; padding: 12px 16px; background-color: var(--bg-secondary); border-bottom: 1px solid var(--border-color); align-items: center; }
+.inventario-grid-container { flex: 1; overflow: auto; }
+.inventario-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.inventario-table th { background-color: rgba(0, 229, 255, 0.1); color: var(--color-hex-00e5ff); padding: 10px 14px; text-align: left; font-weight: 600; position: sticky; top: 0; z-index: 5; border-bottom: 1px solid rgba(0, 229, 255, 0.2); }
+.inventario-table td { padding: 8px 14px; border-bottom: 1px solid var(--color-hex-222); }
+.inventario-table tbody tr:hover { background-color: var(--bg-hover); }
+.inventario-table tbody tr:nth-child(even) { background-color: var(--color-hex-1a1a1a); }
+.inventario-table tbody tr:nth-child(odd) { background-color: var(--color-hex-161616); }
+.inventario-table .mono { font-family: var(--font-mono); font-size: 12px; }
+.inventario-table .num { text-align: right; font-family: var(--font-mono); }
+.stock-cero { color: var(--color-hex-f44336); font-weight: bold; }
+.stock-bajo { color: var(--color-hex-ff9800); }
+.tipo-badge { padding: 3px 8px; border-radius: 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+.tipo-entrada { background-color: var(--color-hex-1b5e20); color: var(--color-hex-4caf50); }
+.tipo-salida { background-color: var(--color-hex-b71c1c); color: var(--color-hex-f44336); }
+.tipo-ajuste { background-color: var(--color-hex-e65100); color: var(--color-hex-ff9800); }
+.inventario-empty { text-align: center; padding: 60px; color: var(--text-muted); font-style: italic; }

@@ -1,0 +1,21 @@
+una consola integrada (powershell por ejemplo)
+
+import productos.csv
+
+export clientes.csv
+
+backup
+
+restore
+
+sync tienda2 (ejemplo)
+
+sync todas (ejemplo)
+
+recalcular_stock
+
+recalcular_iva
+
+vacuum
+
+reindex

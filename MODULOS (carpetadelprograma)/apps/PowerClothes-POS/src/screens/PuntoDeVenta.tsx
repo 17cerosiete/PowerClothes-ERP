@@ -1,0 +1,499 @@
+import React, { useState, useEffect, useRef } from 'react';
+import './PuntoDeVenta.css';
+import { DialogoCobro } from '../components/DialogoCobro';
+import { ClientePicker } from '../components/ClientePicker';
+import { toast } from '../components/ToastNotification';
+import { useVentaState } from '../hooks/useVentaState';
+import { articulos, cajas, ventas, Venta } from '../api/endpoints';
+import { PanelTitulo } from '../components/common/PanelTitulo';
+import { Dialogo } from '../components/Dialogo';
+import { Banknote, CircleX, Gift, LogOut, PackageSearch, Pause, Percent, Printer, RotateCcw, Search, Ticket, Trash2, UserRound } from 'lucide-react';
+
+interface PuntoDeVentaProps {
+  cajero?: string;
+  onSalir?: () => void;
+}
+
+interface CajaDisponible {
+  id: string;
+  codigo: string;
+  nombre: string;
+  activa: boolean;
+}
+
+export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', onSalir }) => {
+  const { state, actions } = useVentaState();
+  const { lineas, cajaId, cliente, ivaPct, descuentoGlobalPct, esRegalo, serieTicket, total } = state;
+  const { setCliente } = actions;
+
+  const [barcodeInput, setBarcodeInput] = useState('');
+  const [cantidadInput, setCantidadInput] = useState('1');
+  const [selectedIndex, setSelectedIndex] = useState<number>(-1);
+  const [isCobroOpen, setIsCobroOpen] = useState(false);
+  const [isClienteOpen, setIsClienteOpen] = useState(false);
+  const [isBuscando, setIsBuscando] = useState(false);
+  const [confirmarSalida, setConfirmarSalida] = useState(false);
+  const [cajasList, setCajasList] = useState<CajaDisponible[]>([]);
+  const [galeriaArticuloId, setGaleriaArticuloId] = useState<string | null>(null);
+
+  const barcodeRef = useRef<HTMLInputElement>(null);
+  const qtyRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    cajas
+      .listar()
+      .then((cs) => {
+        setCajasList(cs);
+        const activa = cs.find((c) => c.activa);
+        if (activa && !cajaId) actions.setCaja(activa.id);
+      })
+      .catch(() => toast.warning('No se pudo cargar la lista de cajas'));
+  }, []);
+
+  useEffect(() => {
+    if (!isCobroOpen && !isClienteOpen) {
+      barcodeRef.current?.focus();
+    }
+  }, [isCobroOpen, isClienteOpen, lineas.length]);
+
+  const buscarYAgregar = async (codigo: string) => {
+    if (!codigo.trim()) return;
+    setIsBuscando(true);
+    try {
+      const articulo = await articulos.buscarPorCodigo(codigo.trim());
+      if (!articulo) {
+        toast.error('Artículo no encontrado');
+        return;
+      }
+      const qty = parseInt(cantidadInput) || 1;
+
+      if (qty <= 0) {
+        const existente = lineas.find((l) => l.articulo.id === articulo.id);
+        if (!existente) {
+          toast.error('No hay una línea de este artículo en el ticket para devolver');
+          return;
+        }
+        const nueva = existente.cantidad + qty;
+        if (nueva <= 0) {
+          actions.quitarLinea(existente.id);
+          setGaleriaArticuloId(null);
+          toast.info(`Devuelta línea: ${articulo.nombreModelo}`);
+        } else {
+          actions.modificarCantidad(existente.id, nueva);
+          setGaleriaArticuloId(articulo.id);
+          toast.info(`Devolución parcial: ${articulo.nombreModelo} (quedan ${nueva})`);
+        }
+        return;
+      }
+
+      actions.agregarArticulo(articulo, qty);
+      setGaleriaArticuloId(articulo.id);
+      toast.success(`Añadido: ${articulo.nombreModelo} · Stock: ${articulo.stockActual ?? 0}`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Artículo no encontrado');
+    } finally {
+      setIsBuscando(false);
+      setBarcodeInput('');
+      setCantidadInput('1');
+      barcodeRef.current?.focus();
+    }
+  };
+
+  const handleBarcodeSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    buscarYAgregar(barcodeInput);
+  };
+
+  const handleBorrarLinea = (index: number) => {
+    const linea = lineas[index];
+    if (!linea) return;
+    actions.quitarLinea(linea.id);
+    if (selectedIndex === index) setGaleriaArticuloId(null);
+    setSelectedIndex((prev) => Math.max(-1, Math.min(prev, lineas.length - 2)));
+  };
+
+  const handleBorrarTicket = () => {
+    if (window.confirm('¿Estás seguro de borrar el ticket actual?')) {
+      actions.limpiar();
+      setSelectedIndex(-1);
+      setGaleriaArticuloId(null);
+      setCliente(null);
+      toast.info('Ticket borrado');
+    }
+  };
+
+  const handleSalir = () => {
+    setConfirmarSalida(true);
+  };
+
+  const handleDescuentoLinea = () => {
+    if (selectedIndex < 0 || selectedIndex >= lineas.length) return;
+    const dto = prompt('Introduce % de descuento para la línea:');
+    const num = parseFloat(dto || '0');
+    if (!isNaN(num) && num >= 0 && num <= 100) {
+      actions.aplicarDescuentoLinea(lineas[selectedIndex].id, num);
+    }
+  };
+
+  const handleDescuentoGlobal = () => {
+    const dto = prompt('Introduce % de descuento global:');
+    const num = parseFloat(dto || '0');
+    if (!isNaN(num) && num >= 0 && num <= 100) {
+      actions.aplicarDescuentoGlobal(num);
+    }
+  };
+
+  const handleVentaCompletada = (venta: Venta) => {
+    actions.limpiar();
+    setSelectedIndex(-1);
+    setGaleriaArticuloId(null);
+    setCliente(null);
+    toast.success(`Ticket ${venta.numeroTicket ?? venta.id} emitido`);
+  };
+
+  const handlePonerEnEspera = async () => {
+    if (lineas.length === 0) {
+      toast.warning('No hay artículos para poner en espera');
+      return;
+    }
+    try {
+      const token = localStorage.getItem('token');
+      const h = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+      const creada = await ventas.crear({
+        cajaId: cajaId ?? undefined,
+        clienteId: cliente?.id ?? undefined,
+        ivaPct,
+        descuentoPct: descuentoGlobalPct,
+        serieTicket,
+        lineas: lineas.map(linea => ({
+          articuloId: linea.articulo.id,
+          cantidad: linea.cantidad,
+          precioVenta: linea.precioVenta,
+          descuentoPct: linea.descuentoPct,
+        })),
+      });
+      await ventas.ponerEnEspera(creada.id);
+      toast.success('Venta puesta en espera');
+      actions.limpiar();
+      setSelectedIndex(-1);
+      setGaleriaArticuloId(null);
+      setCliente(null);
+    } catch (e: any) {
+      toast.error('Error: ' + e.message);
+    }
+  };
+
+  const handleAbrirMenuTicket = () => {
+    if (lineas.length === 0) {
+      toast.warning('No hay artículos en el ticket');
+      return;
+    }
+    const opcion = window.prompt(
+      'TICKET - Opciones:\n1. Buscar ticket pasado\n2. Reimprimir último\n3. Imprimir ticket regalo\n4. Borrar/Anular ticket\n\nElige número (1-4):'
+    );
+    if (!opcion) return;
+
+    switch (opcion.trim()) {
+      case '1':
+        toast.info('Búsqueda de ticket - próximamente');
+        break;
+      case '2':
+        toast.info('Reimprimiendo último ticket - próximamente');
+        break;
+      case '3':
+        if (esRegalo) {
+          toast.info('Ya es ticket regalo');
+        } else {
+          actions.setRegalo(true);
+          toast.success('Ticket regalo activado');
+        }
+        break;
+      case '4':
+        handleBorrarTicket();
+        break;
+      default:
+        toast.error('Opción no válida');
+    }
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isCobroOpen || isClienteOpen) return;
+
+      if (e.key === 'F12') {
+        e.preventDefault();
+        setCantidadInput('-1');
+        toast.info('Modo devolución (-1)');
+        barcodeRef.current?.focus();
+      }
+      if (e.key === 'F8') {
+        e.preventDefault();
+        handleDescuentoLinea();
+      }
+      if (e.key === 'F9') {
+        e.preventDefault();
+        handleDescuentoGlobal();
+      }
+      if (e.key === 'F10') {
+        e.preventDefault();
+        actions.setRegalo(!esRegalo);
+        toast.info(esRegalo ? 'Ticket regalo desactivado' : 'Ticket regalo activado');
+      }
+      if (e.ctrlKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        toast.info(`Stock sincronizado: ${lineas.length} líneas en el ticket`);
+      }
+      if (e.ctrlKey && e.key.toLowerCase() === 'c') {
+        e.preventDefault();
+        setIsClienteOpen(true);
+      }
+      if (e.key === 'Delete' && !e.ctrlKey && selectedIndex >= 0 && selectedIndex < lineas.length) {
+        handleBorrarLinea(selectedIndex);
+      }
+      if (e.ctrlKey && e.key === 'Delete') {
+        e.preventDefault();
+        handleBorrarTicket();
+      }
+      if (e.ctrlKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        toast.info('Reimprimiendo último ticket');
+      }
+      if (e.key === 'Enter' && !e.ctrlKey && document.activeElement !== barcodeRef.current && document.activeElement !== qtyRef.current) {
+        if (lineas.length > 0) {
+          setIsCobroOpen(true);
+        } else {
+          toast.warning('No hay artículos para cobrar');
+        }
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleSalir();
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedIndex((prev) => Math.max(0, prev - 1));
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedIndex((prev) => Math.min(lineas.length - 1, prev + 1));
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isCobroOpen, isClienteOpen, lineas, selectedIndex, esRegalo, onSalir]);
+
+  const lineaSeleccionada = lineas[selectedIndex];
+  const articuloGaleria = lineas.find(l => l.id === galeriaArticuloId)?.articulo;
+
+  return (
+    <div className="pos-container" data-esc-handler>
+      <div className="pos-main">
+        <PanelTitulo
+          titulo="Punto de Venta"
+          tienda="01"
+          caja={cajaId || '01'}
+          version="0.1.0"
+        />
+
+        <div className="pos-actions-row" role="toolbar" aria-label="Acciones del punto de venta">
+          <button className="pos-btn" onClick={() => toast.info(`Stock sincronizado: ${lineas.length} líneas`)}><Search size={36} /><span>Ver Stock</span><small className="kbd">Ctrl+D</small></button>
+          <button className="pos-btn" onClick={() => { setCantidadInput('-1'); barcodeRef.current?.focus(); }}><RotateCcw size={36} /><span>Devolver</span><small className="kbd">F12</small></button>
+          <button className="pos-btn" onClick={handleDescuentoLinea}><Percent size={36} /><span>Dto. Línea</span><small className="kbd">F8</small></button>
+          <button className="pos-btn" onClick={handleDescuentoGlobal}><Percent size={36} /><span>Dto. Global</span><small className="kbd">F9</small></button>
+          <button className="pos-btn" onClick={() => actions.setRegalo(!esRegalo)}><Gift size={36} /><span>Ticket Regalo</span><small className="kbd">F10</small></button>
+          <button className="pos-btn" onClick={() => setIsClienteOpen(true)}><UserRound size={36} /><span>Cliente</span><small className="kbd">Ctrl+C</small></button>
+          <button className="pos-btn" onClick={() => void handlePonerEnEspera()}><Pause size={36} /><span>Espera</span></button>
+          <button className="pos-btn" onClick={handleAbrirMenuTicket}><Ticket size={36} /><span>Ticket</span></button>
+          <button className="pos-btn" onClick={() => handleBorrarLinea(selectedIndex)}><CircleX size={36} /><span>Borrar Línea</span><small className="kbd">Supr</small></button>
+          <button className="pos-btn" onClick={handleBorrarTicket}><Trash2 size={36} /><span>Borrar Ticket</span><small className="kbd">Ctrl+Supr</small></button>
+          <button className="pos-btn" onClick={() => toast.info('Reimprimiendo último ticket')}><Printer size={36} /><span>Reimprimir</span><small className="kbd">Ctrl+P</small></button>
+          <button className="pos-btn pos-btn-pay" onClick={() => setIsCobroOpen(true)} disabled={lineas.length === 0}><Banknote size={36} /><span>Pagar</span><small className="kbd">Intro</small></button>
+          <button className="pos-btn pos-btn-exit" onClick={handleSalir}><LogOut size={36} /><span>Salir</span><small className="kbd">Esc</small></button>
+        </div>
+
+        <div className="pos-top-row">
+          <div className="pos-header-panel">
+            <div className="pos-header-item">
+              <span className="pos-label">Tienda</span>
+              <span className="pos-value">01</span>
+            </div>
+            <div className="pos-header-item">
+              <span className="pos-label">Cajero</span>
+              <span className="pos-value">{cajero}</span>
+            </div>
+            <div className="pos-header-item">
+              <span className="pos-label">Cliente (Ctrl+C)</span>
+              <button className="pos-input-dark" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => setIsClienteOpen(true)}>
+                {cliente ? cliente.nombre : 'Cliente de contado'}
+              </button>
+            </div>
+            <div className="pos-header-item">
+              <span className="pos-label">% Dto Global</span>
+              <span className="pos-value">{descuentoGlobalPct}%</span>
+            </div>
+            {cliente && Number(cliente.descuentoPct) > 0 && (
+              <div className="pos-header-item">
+                <span className="pos-label">Dto. Cliente</span>
+                <span className="pos-value" style={{ color: 'var(--color-hex-ff9800)' }}>{cliente.descuentoPct}%</span>
+              </div>
+            )}
+            <div className="pos-header-item pos-checkbox-item">
+              <span className="pos-label">IVA ({ivaPct}%)</span>
+              <input type="checkbox" checked={ivaPct === 21} onChange={(e) => actions.setIva(e.target.checked ? 21 : 0)} />
+            </div>
+            <div className="pos-header-item">
+              <span className="pos-label">Caja</span>
+              <select className="pos-input-dark" value={cajaId ?? ''} onChange={(e) => actions.setCaja(e.target.value || null)}>
+                {cajasList.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.codigo} · {c.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {esRegalo && (
+              <div className="pos-header-item">
+                <span className="pos-value" style={{ color: 'var(--color-hex-ff4081)' }}>TICKET REGALO</span>
+              </div>
+            )}
+          </div>
+
+          <div className="pos-total-display">
+            <div className="pos-total-value">{total.toFixed(2).replace('.', ',')}</div>
+            <div className="pos-total-label">TOTAL €</div>
+          </div>
+        </div>
+
+        <div className="pos-sales-area">
+          <div className="pos-sales-grid-container">
+            <table className="pos-sales-table">
+              <thead>
+                <tr>
+                  <th>U</th>
+                  <th>CÓDIGO</th>
+                  <th>ARTÍCULO</th>
+                  <th>TALLA</th>
+                  <th>PVP</th>
+                  <th>%D</th>
+                  <th>TOTAL</th>
+                  <th>STOCK</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lineas.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="pos-empty-state">
+                      Escanea un artículo para comenzar
+                    </td>
+                  </tr>
+                ) : (
+                  lineas.map((linea, index) => (
+                    <tr
+                      key={linea.id}
+                      className={index === selectedIndex ? 'selected' : ''}
+                      onClick={() => { setSelectedIndex(index); setGaleriaArticuloId(linea.articulo.id); }}
+                    >
+                      <td>{linea.cantidad}</td>
+                      <td>{linea.articulo.codigo}</td>
+                      <td>{linea.articulo.nombreModelo}</td>
+                      <td>{linea.articulo.tallaValor?.valor ?? ''}</td>
+                      <td>{linea.precioVenta.toFixed(2)}</td>
+                      <td>{linea.descuentoPct}%</td>
+                      <td>{linea.subtotal.toFixed(2)}</td>
+                      <td>{linea.articulo.stockActual ?? 0}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="pos-galeria">
+            <div className="pos-galeria-header">Foto del Artículo</div>
+            <div className="pos-galeria-content">
+              {articuloGaleria && articuloGaleria.fotoUrl ? (
+                <img
+                  src={articuloGaleria.fotoUrl}
+                  alt={articuloGaleria.nombreModelo}
+                  className="pos-galeria-img"
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                />
+              ) : (
+                <div className="pos-galeria-empty">Sin foto disponible</div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="pos-entry-bar">
+          <form onSubmit={handleBarcodeSubmit} className="pos-entry-form">
+            <div className="pos-entry-group">
+              <label>F7</label>
+              <input
+                ref={barcodeRef}
+                type="text"
+                className="pos-barcode-input"
+                placeholder={isBuscando ? 'Buscando artículo...' : 'Código de barras o referencia...'}
+                value={barcodeInput}
+                onChange={(e) => setBarcodeInput(e.target.value)}
+                disabled={isBuscando}
+              />
+            </div>
+            <div className="pos-entry-group">
+              <label>Cant.</label>
+              <input
+                ref={qtyRef}
+                type="number"
+                className="pos-qty-input"
+                value={cantidadInput}
+                onChange={(e) => setCantidadInput(e.target.value)}
+              />
+            </div>
+            <button type="submit" style={{ display: 'none' }}>Add</button>
+          </form>
+        </div>
+      </div>
+
+      {isCobroOpen && (
+        <DialogoCobro
+          lineas={lineas}
+          ivaPct={ivaPct}
+          descuentoGlobalPct={descuentoGlobalPct}
+          clienteId={cliente?.id ?? null}
+          cajaId={cajaId}
+          esRegalo={esRegalo}
+          serieTicket={serieTicket}
+          total={total}
+          onClose={() => setIsCobroOpen(false)}
+          onComplete={handleVentaCompletada}
+        />
+      )}
+
+      {isClienteOpen && (
+        <ClientePicker
+          onSelect={(c) => { actions.setCliente(c); setIsClienteOpen(false); }}
+          onClear={() => { actions.setCliente(null); setIsClienteOpen(false); }}
+          onClose={() => setIsClienteOpen(false)}
+        />
+      )}
+      {confirmarSalida && (
+        <Dialogo
+          titulo="Confirmar salida del TPV"
+          mensaje="¿Estás seguro de salir cancelando los cambios?"
+          textoAceptar="Sí, salir"
+          textoCancelar="No"
+          onAceptar={() => {
+            actions.limpiar();
+            actions.setCliente(null);
+            setSelectedIndex(-1);
+            setGaleriaArticuloId(null);
+            setConfirmarSalida(false);
+            onSalir?.();
+          }}
+          onCancelar={() => setConfirmarSalida(false)}
+        />
+      )}
+    </div>
+  );
+};

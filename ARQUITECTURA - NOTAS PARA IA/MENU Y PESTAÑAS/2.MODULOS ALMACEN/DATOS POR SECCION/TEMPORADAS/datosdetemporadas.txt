@@ -1,0 +1,8 @@
+siempre se sigue esta estructura:
+
+invierno - verano
+
+I26 - INVIERNO 2026
+V26 - VERANO 2026
+
+CODIGO.DATO - NOMBRE.DATO (PARA QUE ME ENTIENDAS)

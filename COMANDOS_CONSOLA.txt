@@ -1,0 +1,76 @@
+COMANDOS DE CONSOLA - PowerClothes ERP
+=========================================
+
+UBICACIÓN: Menú F6 "CONSOLA"
+USO: Escribe el nombre del comando y pulsa Enter
+
+----------------------------------------
+COMANDOS DE MANTENIMIENTO BD
+----------------------------------------
+BACKUP
+  Genera un dump SQL comprimido (.sql.gz) de toda la base de datos.
+  Úsalo: Antes de cambios importantes, cada noche automáticamente.
+
+RESTORE
+  Restaura la base de datos desde un archivo .sql.gz generado con BACKUP.
+  Requiere: Subir el archivo .sql.gz vía la interfaz (pendiente implementar UI).
+
+VACUUM
+  Ejecuta VACUUM ANALYZE en PostgreSQL. Libera espacio, actualiza estadísticas.
+  Úsalo: Semanalmente, o tras borrados masivos.
+
+REINDEX
+  Reconstruye índices de la BD. Mejora rendimiento consultas.
+  Úsalo: Mensualmente, o si notas lentitud.
+
+----------------------------------------
+COMANDOS DE STOCK
+----------------------------------------
+RECALCULAR_STOCK
+  Recalcula TODO el stock real desde cero sumando movimientos (ENTRADA/SALIDA/AJUSTE).
+  ¡Úsalo si el stock no cuadra! Ej: tras borrado manual en BD, errores de importación.
+  Modifica datos: SÍ (actualiza stockActual en artículos).
+
+SIMULAR_RECALCULO_STOCK
+  Igual que arriba pero SOLO MUESTRA diferencias, NO modifica nada.
+  Úsalo ANTES de RECALCULAR_STOCK para ver qué cambiaría.
+
+RECALCULAR_IVA
+  Recalcula IVA de ventas/compras según tipos vigentes en tabla tipoIva.
+  Úsalo: Si cambiaste % IVA y documentos antiguos tienen % antiguo.
+
+----------------------------------------
+COMANDOS DE DIAGNÓSTICO
+----------------------------------------
+RESUMEN_INVENTARIO
+  Total artículos, artículos activos, unidades en stock total.
+
+REVISAR_STOCK
+  Detecta: Artículos con stock negativo, artículos con stock >0 pero sin movimientos.
+
+REVISAR_INTEGRIDAD
+  Cuenta: Compras pendientes, Ventas pendientes, Proveedores inactivos.
+
+SIMULAR_RECALCULO_STOCK
+  (Ver arriba en Stock)
+
+ESTADO_SINCRONIZACION
+  Estado multi-tienda (pendiente implementar).
+
+----------------------------------------
+AUTOMATIZACIONES NOCTURNAS (02:00 AM)
+----------------------------------------
+- Backup automático (mantiene 30 días)
+- VACUUM ANALYZE + REINDEX
+- Exporta CSV: artículos, clientes, ventas, compras (carpeta exports/)
+- Estadísticas diarias en log
+
+----------------------------------------
+NOTAS IMPORTANTES
+----------------------------------------
+- Todos los comandos se ejecutan desde F6 CONSOLA → escribes el nombre → Enter
+- Los que modifican datos (RECALCULAR_STOCK, etc.) piden confirmación en UI
+- Los de solo lectura (RESUMEN, REVISAR) son seguros
+- Los logs quedan en tmp/server.log y tmp/server.err.log
+
+Contacto: Si algo falla, revisa tmp/server.err.log

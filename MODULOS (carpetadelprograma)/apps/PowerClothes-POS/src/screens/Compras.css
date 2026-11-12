@@ -1,0 +1,36 @@
+.compras-container { display: flex; flex-direction: column; height: 100%; width: 100%; background-color: var(--bg-primary); color: var(--text-primary); }
+.compras-toolbar { display: flex; gap: 12px; padding: 12px 16px; background-color: var(--bg-secondary); border-bottom: 1px solid var(--border-color); align-items: center; }
+.compras-grid-container { flex: 1; overflow: auto; }
+.compras-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.compras-table th { background-color: var(--accent-muted); color: var(--accent-primary); padding: 10px 14px; text-align: left; font-weight: 600; position: sticky; top: 0; z-index: 5; border-bottom: 2px solid var(--accent-primary); }
+.compras-table td { padding: 8px 14px; border-bottom: 1px solid var(--border-color); }
+.compras-table tbody tr:hover { background-color: var(--bg-hover); }
+.compras-table tbody tr:nth-child(even) { background-color: var(--bg-tertiary); }
+.compras-table .mono { font-family: var(--font-mono); font-size: 12px; }
+.compras-table .num { text-align: right; font-family: var(--font-mono); }
+.estado-badge { padding: 3px 8px; border-radius: 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+.compras-empty { text-align: center; padding: 60px; color: var(--text-muted); font-style: italic; }
+.compras-statusbar { display: flex; gap: 16px; padding: 8px 16px; background-color: var(--bg-secondary); border-top: 1px solid var(--border-color); font-size: 12px; color: var(--text-muted); }
+.compras-modal { max-width: 700px; }
+.lineas-section { margin-top: 16px; padding: 16px; background-color: var(--bg-tertiary); border-radius: var(--radius-md); border: 1px solid var(--border-color); }
+.lineas-section h3 { margin: 0 0 12px 0; color: var(--accent-primary); font-size: 14px; }
+.lineas-captura-scroll { max-height: 48vh; overflow: auto; border: 1px solid var(--linea-grid); background: var(--fila); }
+.lineas-etiquetas-grid { height: 260px; }
+.lineas-captura { min-width: 100%; }
+.compra-familia { width: max-content; min-width: 100%; margin-bottom: 6px; border-bottom: 2px solid var(--azul); background: var(--fila); }
+.compra-familia__cabecera, .compra-familia__fila, .compra-familia__stock { display: grid; width: max-content; min-width: 100%; }
+.compra-familia__cabecera { position: sticky; top: 0; z-index: 2; min-height: var(--alto-cab-grid); align-items: center; background: var(--cab-grid); color: var(--texto-inverso); font-size: 12px; font-weight: 600; }
+.compra-familia__cabecera span { padding: 4px 8px; border-right: 1px solid var(--linea-grid); }
+.compra-familia__fila { min-height: 36px; align-items: stretch; background: var(--fila); }
+.compra-familia__fila > * { min-width: 0; margin: 0; padding: 4px; border: 1px solid var(--linea-grid); border-top: 0; border-radius: 0; }
+.compra-familia__dato { display: flex; align-items: center; overflow: hidden; padding-inline: 8px !important; text-overflow: ellipsis; white-space: nowrap; }
+.compra-familia__cantidad { width: 100%; text-align: center; }
+.compra-familia__fila input:focus-visible { outline: 2px solid var(--azul); outline-offset: -2px; }
+.compra-familia__stock { min-height: 24px; align-items: center; background: var(--etiqueta); color: var(--barra-titulo); font-size: 11px; }
+.compra-familia__stock span, .compra-familia__stock strong { padding: 3px 8px; border-right: 1px solid var(--linea-grid); }
+.compra-familia__pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 8px; background: var(--fila-alterna); color: var(--barra-titulo); font-size: 11px; }
+.linea-num { width: 24px; text-align: center; color: var(--text-muted); font-size: 12px; }
+.num-input { width: 80px !important; }
+.sugerencias { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.sugerencia-btn { background-color: var(--bg-tertiary); border: 1px solid var(--border-color); color: var(--text-primary); padding: 8px 12px; border-radius: var(--radius-sm); cursor: pointer; text-align: left; font-size: 12px; }
+.sugerencia-btn:hover { background-color: var(--bg-hover); border-color: var(--accent-primary); }

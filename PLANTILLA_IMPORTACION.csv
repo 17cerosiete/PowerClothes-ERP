@@ -1,0 +1,6 @@
+modelo;color_fabricante;proveedor;marca;temporada;seccion;series;grupo;color;referencia;notas;precio_compra;iva;precio_venta;precio_rebaja;ruta_foto
+Cazadora Básica;Negro;Proveedor base;MarcaX;I26;CAZ;AME;H;NEG;REF-001;Nota ejemplo;20;26.2;30;25;/fotos/cazadora.jpg
+Camisa Formal;Blanco;Proveedor base;MarcaY;V26;CAM;AMG;M;REF-002;;15;26.2;22;18;/fotos/camisa.jpg
+Pantalón Chino;Azul;Proveedor base;MarcaX;I26;PNT;AME;H;REF-003;Pantalón slim fit;25;26.2;35;30;/fotos/pantalon.jpg
+Vestido Floral;Rojo;Proveedor base;MarcaZ;V26;VST;AMG;M;REF-004;;18;26.2;28;22;/fotos/vestido.jpg
+Zapato Cuero;Negro;Proveedor base;MarcaY;I26;ZAP;CAL;H;REF-005;Cuero genuino;40;26.2;65;55;/fotos/zapato.jpg
