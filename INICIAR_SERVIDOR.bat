@@ -18,8 +18,11 @@ if errorlevel 1 goto error
 echo.
 
 echo Abriendo PowerClothes-Server...
-call npm run start --workspace @powerclothes/server
-goto end
+set "VBS=%TEMP%\powerclothes-launch-server.vbs"
+> "%VBS%" echo Set WshShell = CreateObject("WScript.Shell")
+>> "%VBS%" echo WshShell.Run "cmd /c cd /d ""%~dp0MODULOS (carpetadelprograma)"" && npm run start --workspace @powerclothes/server", 0, False
+start "" wscript.exe "%VBS%"
+exit /b
 
 :error
 echo.
