@@ -97,7 +97,7 @@
 }
 
 .pos-total-value {
-  font-family: var(--font-mono), monospace;
+  font-family: var(--font-ui);
   font-size: 4rem;
   font-weight: bold;
   color: var(--accent-primary);

@@ -59,6 +59,8 @@ export function TablaVirtualizada<T>({
   const [orden, setOrden] = useState<{ clave: string; ascendente: boolean } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const altoFila = ALTURAS[densidad];
+  // Una respuesta de error no debe llegar aquí como si fuera una lista.
+  const filasSeguras = Array.isArray(filas) ? filas : [];
 
   useEffect(() => {
     localStorage.setItem(`${storageKey}:densidad`, densidad);
@@ -76,17 +78,17 @@ export function TablaVirtualizada<T>({
     const posicion = Number(localStorage.getItem(`${storageKey}:scroll`) || 0);
     if (scrollRef.current) scrollRef.current.scrollTop = posicion;
     setScrollTop(posicion);
-  }, [storageKey, filas.length]);
+  }, [storageKey, filasSeguras.length]);
 
   useEffect(() => {
-    setSeleccion((actual) => Math.min(actual, Math.max(0, filas.length - 1)));
-  }, [filas.length]);
+    setSeleccion((actual) => Math.min(actual, Math.max(0, filasSeguras.length - 1)));
+  }, [filasSeguras.length]);
 
   const filasOrdenadas = useMemo(() => {
-    if (!orden) return filas;
+    if (!orden) return filasSeguras;
     const columna = columnas.find((item) => item.clave === orden.clave);
-    if (!columna) return filas;
-    return [...filas].sort((a, b) => {
+    if (!columna) return filasSeguras;
+    return [...filasSeguras].sort((a, b) => {
       const izquierda = columna.valor(a);
       const derecha = columna.valor(b);
       const comparacion = typeof izquierda === 'number' && typeof derecha === 'number'
@@ -94,7 +96,7 @@ export function TablaVirtualizada<T>({
         : String(izquierda).localeCompare(String(derecha), 'es', { numeric: true, sensitivity: 'base' });
       return orden.ascendente ? comparacion : -comparacion;
     });
-  }, [columnas, filas, orden]);
+  }, [columnas, filasSeguras, orden]);
 
   const visibleStart = Math.max(0, Math.floor(scrollTop / altoFila) - 4);
   const visibleCount = Math.ceil(altoViewport / altoFila) + 8;

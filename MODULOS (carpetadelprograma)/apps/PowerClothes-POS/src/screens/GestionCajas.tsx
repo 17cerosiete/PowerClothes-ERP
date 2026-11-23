@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import './GestionCajas.css';
 import { toast } from '../components/ToastNotification';
 import { TablaVirtualizada, type ColumnaListado } from '../components/TablaVirtualizada';
+import { cajaDiaria, cajas as cajasApi } from '../api/endpoints';
 
 interface CajaDiaria {
   id: string;
@@ -38,14 +39,12 @@ export const GestionCajasScreen: React.FC = () => {
   const cargar = async () => {
     setCargando(true);
     try {
-      const token = localStorage.getItem('token');
-      const h = { Authorization: `Bearer ${token}` };
-      const [diariasRes, cajasRes] = await Promise.all([
-        fetch('/caja-diaria', { headers: h }),
-        fetch('/cajas', { headers: h }),
+      const [diarias, listaCajas] = await Promise.all([
+        cajaDiaria.listar(),
+        cajasApi.listar(),
       ]);
-      setCajasDiarias(await diariasRes.json());
-      setCajas(await cajasRes.json());
+      setCajasDiarias(Array.isArray(diarias) ? diarias as CajaDiaria[] : []);
+      setCajas(Array.isArray(listaCajas) ? listaCajas : []);
     } catch (e: any) {
       toast.error('Error cargando datos');
     } finally {
@@ -59,16 +58,7 @@ export const GestionCajasScreen: React.FC = () => {
     if (isNaN(saldo) || saldo < 0) { toast.error('Saldo inicial inválido'); return; }
 
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch('/caja-diaria', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ cajaId: cajaSeleccionada, saldoInicial: saldo }),
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(Array.isArray(err.message) ? err.message.join(', ') : err.message);
-      }
+      await cajaDiaria.abrir({ cajaId: cajaSeleccionada, saldoInicial: saldo });
       toast.success('Caja abierta correctamente');
       setModalAbrir(false);
       setSaldoInicial('0');
@@ -81,15 +71,7 @@ export const GestionCajasScreen: React.FC = () => {
   const handleCerrarCaja = async (id: string) => {
     if (!window.confirm('¿Cerrar caja? Se calcularán los totales del día.')) return;
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`/caja-diaria/${id}/cerrar`, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(Array.isArray(err.message) ? err.message.join(', ') : err.message);
-      }
+      await cajaDiaria.cerrar(id);
       toast.success('Caja cerrada correctamente');
       cargar();
     } catch (e: any) {

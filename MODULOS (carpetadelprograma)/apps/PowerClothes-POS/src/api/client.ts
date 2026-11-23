@@ -76,13 +76,22 @@ export async function getApiBaseConfigPath(): Promise<string | null> {
 
 // Las pantallas existentes usan fetch('/ruta'). Este envoltorio las envía al
 // servidor configurado en este equipo sin tener que cambiar cada pantalla.
+// También añade el token de la sesión: login lo guarda en memoria, no en localStorage.
 const fetchNativo = window.fetch.bind(window);
 window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  let destino = input;
   if (typeof input === 'string' && input.startsWith('/') && !input.startsWith('//')) {
     const base = await getApiBase();
-    return fetchNativo(`${base}${input}`, init);
+    destino = `${base}${input}`;
   }
-  return fetchNativo(input, init);
+  const headers = new Headers(init?.headers || {});
+  const autorizacion = headers.get('Authorization');
+  if (authToken && (!autorizacion || autorizacion === 'Bearer null' || autorizacion === 'null')) {
+    headers.set('Authorization', `Bearer ${authToken}`);
+  }
+  const respuesta = await fetchNativo(destino, { ...init, headers });
+  if (respuesta.status === 401 && onSessionExpired) onSessionExpired();
+  return respuesta;
 };
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
