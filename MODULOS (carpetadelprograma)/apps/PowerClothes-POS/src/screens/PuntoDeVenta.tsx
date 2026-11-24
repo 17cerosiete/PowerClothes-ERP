@@ -7,7 +7,27 @@ import { useVentaState } from '../hooks/useVentaState';
 import { articulos, cajas, ventas, Venta } from '../api/endpoints';
 import { PanelTitulo } from '../components/common/PanelTitulo';
 import { Dialogo } from '../components/Dialogo';
-import { Banknote, CircleX, Gift, LogOut, PackageSearch, Pause, Percent, Printer, RotateCcw, Search, Ticket, Trash2, UserRound } from 'lucide-react';
+import { Banknote, CircleX, Gift, LogOut, PackageSearch, Pause, Percent, Printer, RotateCcw, Search, Ticket, Trash2, UserRound, ZoomIn, ZoomOut } from 'lucide-react';
+
+const COLUMNAS_VENTA = ['U', 'CÓDIGO', 'ARTÍCULO', 'TALLA', 'PVP', '%D', 'TOTAL', 'STOCK'] as const;
+const ANCHOS_COLUMNAS_POR_DEFECTO = [64, 120, 220, 80, 90, 70, 100, 80];
+const CLAVE_ANCHOS = 'powerclothes.pos.anchos-columnas';
+const CLAVE_ZOOM = 'powerclothes.pos.zoom';
+
+function leerAnchosColumnas(): number[] {
+  try {
+    const guardado = JSON.parse(localStorage.getItem(CLAVE_ANCHOS) || 'null');
+    if (Array.isArray(guardado) && guardado.length === COLUMNAS_VENTA.length && guardado.every((n) => typeof n === 'number' && n > 0)) {
+      return guardado;
+    }
+  } catch { /* se ignora un valor corrupto */ }
+  return [...ANCHOS_COLUMNAS_POR_DEFECTO];
+}
+
+function leerZoom(): number {
+  const guardado = Number(localStorage.getItem(CLAVE_ZOOM));
+  return Number.isFinite(guardado) && guardado >= 80 && guardado <= 160 ? guardado : 100;
+}
 
 interface PuntoDeVentaProps {
   cajero?: string;
@@ -36,9 +56,57 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
   const [confirmarSalida, setConfirmarSalida] = useState(false);
   const [cajasList, setCajasList] = useState<CajaDisponible[]>([]);
   const [galeriaArticuloId, setGaleriaArticuloId] = useState<string | null>(null);
+  const [anchosColumnas, setAnchosColumnas] = useState<number[]>(leerAnchosColumnas);
+  const [zoomGrid, setZoomGrid] = useState<number>(leerZoom);
+  const arrastreColumna = useRef<{ indice: number; xInicial: number; anchoInicial: number; factorZoom: number } | null>(null);
 
   const barcodeRef = useRef<HTMLInputElement>(null);
   const qtyRef = useRef<HTMLInputElement>(null);
+
+  const guardarZoom = (valor: number) => {
+    const limitado = Math.max(80, Math.min(160, valor));
+    setZoomGrid(limitado);
+    localStorage.setItem(CLAVE_ZOOM, String(limitado));
+  };
+
+  const restablecerGrid = () => {
+    const anchos = [...ANCHOS_COLUMNAS_POR_DEFECTO];
+    setAnchosColumnas(anchos);
+    localStorage.setItem(CLAVE_ANCHOS, JSON.stringify(anchos));
+    guardarZoom(100);
+  };
+
+  const empezarArrastre = (indice: number, evento: React.MouseEvent) => {
+    evento.preventDefault();
+    evento.stopPropagation();
+    document.body.style.userSelect = 'none';
+    arrastreColumna.current = { indice, xInicial: evento.clientX, anchoInicial: anchosColumnas[indice], factorZoom: zoomGrid / 100 };
+  };
+
+  useEffect(() => {
+    const mover = (evento: MouseEvent) => {
+      const arrastre = arrastreColumna.current;
+      if (!arrastre) return;
+      const delta = (evento.clientX - arrastre.xInicial) / arrastre.factorZoom;
+      const ancho = Math.max(50, Math.min(400, arrastre.anchoInicial + delta));
+      setAnchosColumnas((actuales) => {
+        const nuevos = [...actuales];
+        nuevos[arrastre.indice] = ancho;
+        localStorage.setItem(CLAVE_ANCHOS, JSON.stringify(nuevos));
+        return nuevos;
+      });
+    };
+    const soltar = () => {
+      if (arrastreColumna.current) document.body.style.userSelect = '';
+      arrastreColumna.current = null;
+    };
+    window.addEventListener('mousemove', mover);
+    window.addEventListener('mouseup', soltar);
+    return () => {
+      window.removeEventListener('mousemove', mover);
+      window.removeEventListener('mouseup', soltar);
+    };
+  }, []);
 
   useEffect(() => {
     cajas
@@ -297,22 +365,6 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
           version="0.1.0"
         />
 
-        <div className="pos-actions-row" role="toolbar" aria-label="Acciones del punto de venta">
-          <button className="pos-btn" onClick={() => toast.info(`Stock sincronizado: ${lineas.length} líneas`)}><Search size={36} /><span>Ver Stock</span><small className="kbd">Ctrl+D</small></button>
-          <button className="pos-btn" onClick={() => { setCantidadInput('-1'); barcodeRef.current?.focus(); }}><RotateCcw size={36} /><span>Devolver</span><small className="kbd">F12</small></button>
-          <button className="pos-btn" onClick={handleDescuentoLinea}><Percent size={36} /><span>Dto. Línea</span><small className="kbd">F8</small></button>
-          <button className="pos-btn" onClick={handleDescuentoGlobal}><Percent size={36} /><span>Dto. Global</span><small className="kbd">F9</small></button>
-          <button className="pos-btn" onClick={() => actions.setRegalo(!esRegalo)}><Gift size={36} /><span>Ticket Regalo</span><small className="kbd">F10</small></button>
-          <button className="pos-btn" onClick={() => setIsClienteOpen(true)}><UserRound size={36} /><span>Cliente</span><small className="kbd">Ctrl+C</small></button>
-          <button className="pos-btn" onClick={() => void handlePonerEnEspera()}><Pause size={36} /><span>Espera</span></button>
-          <button className="pos-btn" onClick={handleAbrirMenuTicket}><Ticket size={36} /><span>Ticket</span></button>
-          <button className="pos-btn" onClick={() => handleBorrarLinea(selectedIndex)}><CircleX size={36} /><span>Borrar Línea</span><small className="kbd">Supr</small></button>
-          <button className="pos-btn" onClick={handleBorrarTicket}><Trash2 size={36} /><span>Borrar Ticket</span><small className="kbd">Ctrl+Supr</small></button>
-          <button className="pos-btn" onClick={() => toast.info('Reimprimiendo último ticket')}><Printer size={36} /><span>Reimprimir</span><small className="kbd">Ctrl+P</small></button>
-          <button className="pos-btn pos-btn-pay" onClick={() => setIsCobroOpen(true)} disabled={lineas.length === 0}><Banknote size={36} /><span>Pagar</span><small className="kbd">Intro</small></button>
-          <button className="pos-btn pos-btn-exit" onClick={handleSalir}><LogOut size={36} /><span>Salir</span><small className="kbd">Esc</small></button>
-        </div>
-
         <div className="pos-top-row">
           <div className="pos-header-panel">
             <div className="pos-header-item">
@@ -358,33 +410,69 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
                 <span className="pos-value" style={{ color: 'var(--color-hex-ff4081)' }}>TICKET REGALO</span>
               </div>
             )}
+            <div className="pos-header-item pos-header-total">
+              <span className="pos-label">Total €</span>
+              <span className="pos-total-value">{total.toFixed(2).replace('.', ',')}</span>
+            </div>
           </div>
 
-          <div className="pos-total-display">
-            <div className="pos-total-value">{total.toFixed(2).replace('.', ',')}</div>
-            <div className="pos-total-label">TOTAL €</div>
+          <div className="pos-galeria">
+            <div className="pos-galeria-header">Foto del Artículo</div>
+            <div className="pos-galeria-content">
+              {articuloGaleria && articuloGaleria.fotoUrl ? (
+                <img
+                  src={articuloGaleria.fotoUrl}
+                  alt={articuloGaleria.nombreModelo}
+                  className="pos-galeria-img"
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                />
+              ) : (
+                <div className="pos-galeria-empty">Sin foto disponible</div>
+              )}
+            </div>
           </div>
         </div>
 
         <div className="pos-sales-area">
           <div className="pos-sales-grid-container">
-            <table className="pos-sales-table">
+            <div className="pos-grid-toolbar">
+              <span className="pos-grid-toolbar-label">Cuadrícula</span>
+              <button type="button" className="pos-grid-tool-btn" onClick={() => guardarZoom(zoomGrid - 10)} title="Reducir zoom" aria-label="Reducir zoom"><ZoomOut size={16} /><span>−</span></button>
+              <span className="pos-grid-zoom-value">{zoomGrid}%</span>
+              <button type="button" className="pos-grid-tool-btn" onClick={() => guardarZoom(zoomGrid + 10)} title="Aumentar zoom" aria-label="Aumentar zoom"><ZoomIn size={16} /><span>+</span></button>
+              <button type="button" className="pos-grid-tool-btn pos-grid-reset" onClick={restablecerGrid} title="Restablecer anchos y zoom">Restablecer</button>
+            </div>
+            <table className="pos-sales-table" style={{ fontSize: `${13 * zoomGrid / 100}px` }}>
+              <colgroup>
+                {anchosColumnas.map((ancho, indice) => <col key={indice} style={{ width: `${ancho * zoomGrid / 100}px` }} />)}
+              </colgroup>
               <thead>
                 <tr>
-                  <th>U</th>
-                  <th>CÓDIGO</th>
-                  <th>ARTÍCULO</th>
-                  <th>TALLA</th>
-                  <th>PVP</th>
-                  <th>%D</th>
-                  <th>TOTAL</th>
-                  <th>STOCK</th>
+                  {COLUMNAS_VENTA.map((titulo, indice) => (
+                    <th key={titulo}>
+                      <span className="pos-col-title">{titulo}</span>
+                      <span
+                        className="pos-col-resize"
+                        role="separator"
+                        aria-orientation="vertical"
+                        aria-label={`Ajustar ancho de ${titulo}`}
+                        title="Arrastrar para ajustar el ancho"
+                        onMouseDown={(e) => empezarArrastre(indice, e)}
+                        onDoubleClick={() => {
+                          const nuevos = [...anchosColumnas];
+                          nuevos[indice] = ANCHOS_COLUMNAS_POR_DEFECTO[indice];
+                          setAnchosColumnas(nuevos);
+                          localStorage.setItem(CLAVE_ANCHOS, JSON.stringify(nuevos));
+                        }}
+                      />
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {lineas.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="pos-empty-state">
+                    <td colSpan={COLUMNAS_VENTA.length} className="pos-empty-state">
                       Escanea un artículo para comenzar
                     </td>
                   </tr>
@@ -410,19 +498,22 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
             </table>
           </div>
 
-          <div className="pos-galeria">
-            <div className="pos-galeria-header">Foto del Artículo</div>
-            <div className="pos-galeria-content">
-              {articuloGaleria && articuloGaleria.fotoUrl ? (
-                <img
-                  src={articuloGaleria.fotoUrl}
-                  alt={articuloGaleria.nombreModelo}
-                  className="pos-galeria-img"
-                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                />
-              ) : (
-                <div className="pos-galeria-empty">Sin foto disponible</div>
-              )}
+          <div className="pos-actions-panel">
+            <div className="pos-actions-header">Opciones y acciones</div>
+            <div className="pos-actions-row" role="toolbar" aria-label="Acciones del punto de venta">
+              <button className="pos-btn" onClick={() => toast.info(`Stock sincronizado: ${lineas.length} líneas`)}><Search size={36} /><span>Ver Stock</span><small className="kbd">Ctrl+D</small></button>
+              <button className="pos-btn" onClick={() => { setCantidadInput('-1'); barcodeRef.current?.focus(); }}><RotateCcw size={36} /><span>Devolver</span><small className="kbd">F12</small></button>
+              <button className="pos-btn" onClick={handleDescuentoLinea}><Percent size={36} /><span>Dto. Línea</span><small className="kbd">F8</small></button>
+              <button className="pos-btn" onClick={handleDescuentoGlobal}><Percent size={36} /><span>Dto. Global</span><small className="kbd">F9</small></button>
+              <button className="pos-btn" onClick={() => actions.setRegalo(!esRegalo)}><Gift size={36} /><span>Ticket Regalo</span><small className="kbd">F10</small></button>
+              <button className="pos-btn" onClick={() => setIsClienteOpen(true)}><UserRound size={36} /><span>Cliente</span><small className="kbd">Ctrl+C</small></button>
+              <button className="pos-btn" onClick={() => void handlePonerEnEspera()}><Pause size={36} /><span>Espera</span></button>
+              <button className="pos-btn" onClick={handleAbrirMenuTicket}><Ticket size={36} /><span>Ticket</span></button>
+              <button className="pos-btn" onClick={() => handleBorrarLinea(selectedIndex)}><CircleX size={36} /><span>Borrar Línea</span><small className="kbd">Supr</small></button>
+              <button className="pos-btn" onClick={handleBorrarTicket}><Trash2 size={36} /><span>Borrar Ticket</span><small className="kbd">Ctrl+Supr</small></button>
+              <button className="pos-btn" onClick={() => toast.info('Reimprimiendo último ticket')}><Printer size={36} /><span>Reimprimir</span><small className="kbd">Ctrl+P</small></button>
+              <button className="pos-btn pos-btn-pay" onClick={() => setIsCobroOpen(true)} disabled={lineas.length === 0}><Banknote size={36} /><span>Pagar</span><small className="kbd">Intro</small></button>
+              <button className="pos-btn pos-btn-exit" onClick={handleSalir}><LogOut size={36} /><span>Salir</span><small className="kbd">Esc</small></button>
             </div>
           </div>
         </div>
