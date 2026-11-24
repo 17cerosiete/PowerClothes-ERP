@@ -119,9 +119,11 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     const body = await res.json().catch(() => ({}));
     throw new ApiError(body.message || `Error ${res.status}`, res.status);
   }
-  // Handle 204 No Content
+  // Handle 204 No Content and empty 200 responses (used by findFirst/null).
   if (res.status === 204) return undefined as T;
-  return res.json();
+  const texto = await res.text();
+  if (!texto) return undefined as T;
+  return JSON.parse(texto) as T;
 }
 
 export class ApiError extends Error {

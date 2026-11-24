@@ -12,6 +12,7 @@ Este documento separa el trabajo ya realizado de las propuestas que aún requier
 - Logo SVG único y generación de ICO desde el mismo activo.
 - `npm run comparar-ui` genera capturas Electron y comparativas para las cuatro referencias disponibles. La comparación de Parámetros se omite por instrucción del usuario.
 - Tarea 1 (aprobada): en F1 se han intercambiado las zonas del POS según indicación del usuario; las acciones pasan a la columna derecha, la foto a la cabecera superior derecha y el total se integra en el panel de Tienda/Cajero/Cliente. La cuadrícula admite arrastre en cada columna y zoom 80–160 %, con anchos y zoom guardados en `localStorage` de este equipo. No cambia rutas ni menús de `estructura.json`.
+- Tarea 2 (aprobada): en F1 se añade el botón “Abrir Caja”/“Cerrar Caja” dentro del panel de acciones existente. El primer acceso del día por caja abre un diálogo de apertura con recuento por denominaciones, opción “Saltar ahora (pruebas)” y datos del último cierre real. El cierre muestra efectivo esperado, contado y diferencia antes de guardar. Gestión de Cajas usa los mismos diálogos y columnas reales. No cambia rutas ni menús de `estructura.json`.
 
 ## Pendiente
 

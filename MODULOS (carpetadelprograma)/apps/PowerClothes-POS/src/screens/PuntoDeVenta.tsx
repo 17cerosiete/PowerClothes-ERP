@@ -1,18 +1,26 @@
 import React, { useState, useEffect, useRef } from 'react';
 import './PuntoDeVenta.css';
+import { calcularTotalDenominaciones, crearConteoDenominaciones, formatearImporteEuro } from '@powerclothes/domain';
 import { DialogoCobro } from '../components/DialogoCobro';
+import { DialogoCaja } from '../components/DialogoCaja';
 import { ClientePicker } from '../components/ClientePicker';
 import { toast } from '../components/ToastNotification';
 import { useVentaState } from '../hooks/useVentaState';
-import { articulos, cajas, ventas, Venta } from '../api/endpoints';
+import { articulos, cajaDiaria, cajas, ventas, CajaDiaria, ResumenCaja, Venta } from '../api/endpoints';
 import { PanelTitulo } from '../components/common/PanelTitulo';
 import { Dialogo } from '../components/Dialogo';
-import { Banknote, CircleX, Gift, LogOut, PackageSearch, Pause, Percent, Printer, RotateCcw, Search, Ticket, Trash2, UserRound, ZoomIn, ZoomOut } from 'lucide-react';
+import { Banknote, CircleX, Gift, LogOut, PackageSearch, Pause, Percent, Printer, RotateCcw, Search, Ticket, Trash2, UserRound, Wallet, ZoomIn, ZoomOut } from 'lucide-react';
 
 const COLUMNAS_VENTA = ['U', 'CÓDIGO', 'ARTÍCULO', 'TALLA', 'PVP', '%D', 'TOTAL', 'STOCK'] as const;
 const ANCHOS_COLUMNAS_POR_DEFECTO = [64, 120, 220, 80, 90, 70, 100, 80];
 const CLAVE_ANCHOS = 'powerclothes.pos.anchos-columnas';
 const CLAVE_ZOOM = 'powerclothes.pos.zoom';
+
+function claveAvisoCaja(cajaId: string): string {
+  const hoy = new Date();
+  const fecha = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+  return `powerclothes.pos.aviso-apertura-caja.${fecha}.${cajaId}`;
+}
 
 function leerAnchosColumnas(): number[] {
   try {
@@ -52,6 +60,11 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
   const [isCobroOpen, setIsCobroOpen] = useState(false);
   const [isClienteOpen, setIsClienteOpen] = useState(false);
+  const [dialogoCaja, setDialogoCaja] = useState<'abrir' | 'cerrar' | null>(null);
+  const [procesandoCaja, setProcesandoCaja] = useState(false);
+  const [cajaAbierta, setCajaAbierta] = useState<CajaDiaria | null>(null);
+  const [ultimoCierre, setUltimoCierre] = useState<CajaDiaria | null>(null);
+  const [resumenCaja, setResumenCaja] = useState<ResumenCaja | null>(null);
   const [isBuscando, setIsBuscando] = useState(false);
   const [confirmarSalida, setConfirmarSalida] = useState(false);
   const [cajasList, setCajasList] = useState<CajaDisponible[]>([]);
@@ -120,10 +133,33 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
   }, []);
 
   useEffect(() => {
-    if (!isCobroOpen && !isClienteOpen) {
+    if (!cajaId) return;
+    let cancelado = false;
+    void (async () => {
+      try {
+        const [abierta, cierre] = await Promise.all([
+          cajaDiaria.obtenerAbierta(cajaId),
+          cajaDiaria.obtenerUltimaCerrada(cajaId),
+        ]);
+        if (cancelado) return;
+        setCajaAbierta(abierta ?? null);
+        setUltimoCierre(cierre ?? null);
+        if (!abierta && !localStorage.getItem(claveAvisoCaja(cajaId))) {
+          localStorage.setItem(claveAvisoCaja(cajaId), '1');
+          setDialogoCaja('abrir');
+        }
+      } catch {
+        if (!cancelado) toast.warning('No se pudo comprobar el estado de la caja');
+      }
+    })();
+    return () => { cancelado = true; };
+  }, [cajaId]);
+
+  useEffect(() => {
+    if (!isCobroOpen && !isClienteOpen && !dialogoCaja && !confirmarSalida) {
       barcodeRef.current?.focus();
     }
-  }, [isCobroOpen, isClienteOpen, lineas.length]);
+  }, [isCobroOpen, isClienteOpen, dialogoCaja, confirmarSalida, lineas.length]);
 
   const buscarYAgregar = async (codigo: string) => {
     if (!codigo.trim()) return;
@@ -252,6 +288,71 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
     }
   };
 
+  const handleAbrirCaja = async (conteo: Record<string, number>) => {
+    if (!cajaId) return;
+    setProcesandoCaja(true);
+    try {
+      const abierta = await cajaDiaria.abrir({
+        cajaId,
+        denominaciones: crearConteoDenominaciones(conteo),
+      });
+      setCajaAbierta(abierta);
+      setDialogoCaja(null);
+      toast.success(`Caja abierta con ${formatearImporteEuro(calcularTotalDenominaciones(conteo))}`);
+    } catch (e: any) {
+      toast.error('Error al abrir la caja: ' + e.message);
+    } finally {
+      setProcesandoCaja(false);
+    }
+  };
+
+  const handleCerrarCaja = async (conteo: Record<string, number>) => {
+    if (!cajaAbierta) return;
+    setProcesandoCaja(true);
+    try {
+      const cerrada = await cajaDiaria.cerrar(cajaAbierta.id, {
+        denominaciones: crearConteoDenominaciones(conteo),
+      });
+      setCajaAbierta(null);
+      setUltimoCierre(cerrada);
+      setDialogoCaja(null);
+      const diferencia = Number(cerrada.diferenciaEfectivo ?? 0);
+      toast.success(
+        diferencia === 0
+          ? 'Caja cerrada. El efectivo cuadra.'
+          : `Caja cerrada. Diferencia: ${formatearImporteEuro(diferencia)}`,
+      );
+    } catch (e: any) {
+      toast.error('Error al cerrar la caja: ' + e.message);
+    } finally {
+      setProcesandoCaja(false);
+    }
+  };
+
+  const handleBotonCaja = async () => {
+    if (!cajaId) {
+      toast.error('Selecciona una caja antes de continuar');
+      return;
+    }
+    try {
+      if (cajaAbierta) {
+        setResumenCaja(await cajaDiaria.resumen(cajaAbierta.id));
+        setDialogoCaja('cerrar');
+      } else {
+        setUltimoCierre(await cajaDiaria.obtenerUltimaCerrada(cajaId));
+        setDialogoCaja('abrir');
+      }
+    } catch (e: any) {
+      toast.error('No se pudo preparar la caja: ' + e.message);
+    }
+  };
+
+  const handleSaltarApertura = () => {
+    if (cajaId) localStorage.setItem(claveAvisoCaja(cajaId), '1');
+    setDialogoCaja(null);
+    toast.info('Apertura saltada. Puedes abrir la caja desde el botón Caja.');
+  };
+
   const handleAbrirMenuTicket = () => {
     if (lineas.length === 0) {
       toast.warning('No hay artículos en el ticket');
@@ -287,7 +388,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isCobroOpen || isClienteOpen) return;
+      if (isCobroOpen || isClienteOpen || dialogoCaja || confirmarSalida) return;
 
       if (e.key === 'F12') {
         e.preventDefault();
@@ -350,7 +451,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isCobroOpen, isClienteOpen, lineas, selectedIndex, esRegalo, onSalir]);
+  }, [isCobroOpen, isClienteOpen, dialogoCaja, confirmarSalida, lineas, selectedIndex, esRegalo, onSalir]);
 
   const lineaSeleccionada = lineas[selectedIndex];
   const articuloGaleria = lineas.find(l => l.id === galeriaArticuloId)?.articulo;
@@ -511,6 +612,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
               <button className="pos-btn" onClick={handleAbrirMenuTicket}><Ticket size={36} /><span>Ticket</span></button>
               <button className="pos-btn" onClick={() => handleBorrarLinea(selectedIndex)}><CircleX size={36} /><span>Borrar Línea</span><small className="kbd">Supr</small></button>
               <button className="pos-btn" onClick={handleBorrarTicket}><Trash2 size={36} /><span>Borrar Ticket</span><small className="kbd">Ctrl+Supr</small></button>
+              <button className="pos-btn" onClick={() => void handleBotonCaja()}><Wallet size={36} /><span>{cajaAbierta ? 'Cerrar Caja' : 'Abrir Caja'}</span></button>
               <button className="pos-btn" onClick={() => toast.info('Reimprimiendo último ticket')}><Printer size={36} /><span>Reimprimir</span><small className="kbd">Ctrl+P</small></button>
               <button className="pos-btn pos-btn-pay" onClick={() => setIsCobroOpen(true)} disabled={lineas.length === 0}><Banknote size={36} /><span>Pagar</span><small className="kbd">Intro</small></button>
               <button className="pos-btn pos-btn-exit" onClick={handleSalir}><LogOut size={36} /><span>Salir</span><small className="kbd">Esc</small></button>
@@ -567,6 +669,20 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
           onSelect={(c) => { actions.setCliente(c); setIsClienteOpen(false); }}
           onClear={() => { actions.setCliente(null); setIsClienteOpen(false); }}
           onClose={() => setIsClienteOpen(false)}
+        />
+      )}
+      {dialogoCaja && (
+        <DialogoCaja
+          modo={dialogoCaja}
+          cajaId={cajaId ?? ''}
+          cajaCodigo={cajasList.find((c) => c.id === cajaId)?.codigo}
+          diaria={cajaAbierta}
+          resumen={dialogoCaja === 'cerrar' ? resumenCaja : null}
+          ultimoCierre={ultimoCierre}
+          procesando={procesandoCaja}
+          onConfirmar={(conteo) => void (dialogoCaja === 'abrir' ? handleAbrirCaja(conteo) : handleCerrarCaja(conteo))}
+          onCancelar={() => setDialogoCaja(null)}
+          onSaltar={dialogoCaja === 'abrir' ? handleSaltarApertura : undefined}
         />
       )}
       {confirmarSalida && (

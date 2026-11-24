@@ -1,0 +1,81 @@
+.conteo-denominaciones {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.conteo-denominaciones__grupos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.conteo-denominaciones__titulo {
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 6px 8px;
+  text-transform: uppercase;
+}
+
+.conteo-denominaciones__lista {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  border-top: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.conteo-denominaciones__campo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.conteo-denominaciones__campo input {
+  width: 72px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  text-align: right;
+}
+
+.conteo-denominaciones__campo input:focus {
+  border-color: var(--accent-primary);
+  outline: none;
+}
+
+.conteo-denominaciones__total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.conteo-denominaciones__total strong {
+  color: var(--accent-primary);
+  font-size: 18px;
+}
+
+@media (max-width: 720px) {
+  .conteo-denominaciones__grupos {
+    grid-template-columns: 1fr;
+  }
+}

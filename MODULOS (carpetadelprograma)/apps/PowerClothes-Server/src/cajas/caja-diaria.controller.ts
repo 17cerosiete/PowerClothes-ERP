@@ -1,8 +1,17 @@
 import { BadRequestException, Body, Controller, Get, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  calcularTotalDenominaciones,
+  crearConteoDenominaciones,
+  redondearImporte,
+} from '@powerclothes/domain';
 import { PrismaService } from '../prisma/prisma.service';
 import { RequireRoles } from '../auth/roles.decorator';
 import { SessionGuard } from '../auth/session.guard';
+
+interface ConteoBody {
+  denominaciones?: Record<string, number>;
+}
 
 @Controller('caja-diaria')
 @UseGuards(SessionGuard)
@@ -32,6 +41,16 @@ export class CajaDiariaController {
     });
   }
 
+  @Get('ultima-cerrada')
+  async obtenerUltimaCerrada(@Query('cajaId') cajaId: string) {
+    if (!cajaId) throw new BadRequestException('cajaId requerido');
+    return this.prisma.cajaDiaria.findFirst({
+      where: { cajaId, estado: 'cerrada' },
+      include: { caja: true },
+      orderBy: { cierreAt: 'desc' },
+    });
+  }
+
   @Get(':id')
   async obtener(@Param('id') id: string) {
     return this.prisma.cajaDiaria.findUnique({
@@ -40,10 +59,26 @@ export class CajaDiariaController {
     });
   }
 
+  @Get(':id/resumen')
+  async resumen(@Param('id') id: string) {
+    const caja = await this.prisma.cajaDiaria.findUnique({ where: { id } });
+    if (!caja) throw new BadRequestException('Caja diaria no encontrada');
+    const totales = await this.calcularTotalesVentas(caja.cajaId, caja.fecha);
+    return {
+      saldoInicial: Number(caja.saldoInicial),
+      ...totales,
+      efectivoEsperado: redondearImporte(Number(caja.saldoInicial) + totales.totalEfectivo),
+    };
+  }
+
   @Post()
-  async abrir(@Body() body: { cajaId: string; saldoInicial: number }) {
+  async abrir(@Body() body: ConteoBody & { cajaId: string; saldoInicial?: number }) {
     if (!body.cajaId) throw new BadRequestException('cajaId requerido');
-    if (body.saldoInicial === undefined || body.saldoInicial < 0) {
+
+    const denominaciones = body.denominaciones ? crearConteoDenominaciones(body.denominaciones) : null;
+    const saldoCalculado = denominaciones ? calcularTotalDenominaciones(denominaciones) : redondearImporte(Number(body.saldoInicial ?? 0));
+
+    if (!Number.isFinite(saldoCalculado) || saldoCalculado < 0) {
       throw new BadRequestException('saldoInicial requerido');
     }
 
@@ -58,56 +93,95 @@ export class CajaDiariaController {
     return this.prisma.cajaDiaria.create({
       data: {
         cajaId: body.cajaId,
-        saldoInicial: new Prisma.Decimal(body.saldoInicial),
+        saldoInicial: new Prisma.Decimal(saldoCalculado),
         estado: 'abierta',
+        denominacionesApertura: denominaciones
+          ? (denominaciones as Prisma.InputJsonValue)
+          : Prisma.JsonNull,
       },
       include: { caja: true },
     });
   }
 
   @Put(':id/cerrar')
-  async cerrar(@Param('id') id: string) {
+  async cerrar(@Param('id') id: string, @Body() body: ConteoBody) {
     const caja = await this.prisma.cajaDiaria.findUnique({ where: { id } });
     if (!caja) throw new BadRequestException('Caja diaria no encontrada');
     if (caja.estado === 'cerrada') throw new BadRequestException('La caja ya está cerrada');
 
-    // Calcular totales de ventas del día
-    const inicioDia = new Date(caja.fecha);
+    const totales = await this.calcularTotalesVentas(caja.cajaId, caja.fecha);
+    const saldoInicial = Number(caja.saldoInicial);
+    const efectivoEsperado = redondearImporte(saldoInicial + totales.totalEfectivo);
+
+    const denominacionesCierre = body?.denominaciones
+      ? crearConteoDenominaciones(body.denominaciones)
+      : null;
+    const efectivoContado = denominacionesCierre
+      ? calcularTotalDenominaciones(denominacionesCierre)
+      : null;
+    const diferenciaEfectivo = efectivoContado === null
+      ? null
+      : redondearImporte(efectivoContado - efectivoEsperado);
+
+    return this.prisma.cajaDiaria.update({
+      where: { id },
+      data: {
+        estado: 'cerrada',
+        totalEfectivo: new Prisma.Decimal(totales.totalEfectivo),
+        totalTarjeta: new Prisma.Decimal(totales.totalTarjeta),
+        totalVales: new Prisma.Decimal(totales.totalVales),
+        totalGlobal: new Prisma.Decimal(totales.totalGlobal),
+        efectivoEsperado: new Prisma.Decimal(efectivoEsperado),
+        efectivoContado: efectivoContado === null ? null : new Prisma.Decimal(efectivoContado),
+        diferenciaEfectivo: diferenciaEfectivo === null ? null : new Prisma.Decimal(diferenciaEfectivo),
+        denominacionesCierre: denominacionesCierre
+          ? (denominacionesCierre as Prisma.InputJsonValue)
+          : Prisma.JsonNull,
+        cierreAt: new Date(),
+      },
+      include: { caja: true },
+    });
+  }
+
+  private async calcularTotalesVentas(cajaId: string, fecha: Date) {
+    const inicioDia = new Date(fecha);
     inicioDia.setHours(0, 0, 0, 0);
-    const finDia = new Date(caja.fecha);
+    const finDia = new Date(fecha);
     finDia.setHours(23, 59, 59, 999);
 
     const ventas = await this.prisma.venta.findMany({
       where: {
-        cajaId: caja.cajaId,
+        cajaId,
         estado: 'validada',
         createdAt: { gte: inicioDia, lte: finDia },
       },
+      include: { pagos: true },
     });
 
     let totalEfectivo = 0;
     let totalTarjeta = 0;
     let totalVales = 0;
 
-    // Simplificado: asumimos que todas las ventas son en efectivo por ahora
-    // En el futuro se puede añadir campo metodoPago a Venta
-    for (const v of ventas) {
-      totalEfectivo += Number(v.total);
+    for (const venta of ventas) {
+      // Hasta que el cobro registre el método, una venta sin Pago se considera efectivo.
+      const pagos = venta.pagos.length
+        ? venta.pagos
+        : [{ importe: venta.total, metodoPago: 'efectivo' }];
+
+      for (const pago of pagos) {
+        const importe = Number(pago.importe);
+        const metodo = String(pago.metodoPago ?? '').toLowerCase();
+        if (metodo === 'tarjeta') totalTarjeta += importe;
+        else if (metodo === 'vale') totalVales += importe;
+        else totalEfectivo += importe;
+      }
     }
 
-    const totalGlobal = totalEfectivo + totalTarjeta + totalVales;
-
-    return this.prisma.cajaDiaria.update({
-      where: { id },
-      data: {
-        estado: 'cerrada',
-        totalEfectivo: new Prisma.Decimal(totalEfectivo),
-        totalTarjeta: new Prisma.Decimal(totalTarjeta),
-        totalVales: new Prisma.Decimal(totalVales),
-        totalGlobal: new Prisma.Decimal(totalGlobal),
-        cierreAt: new Date(),
-      },
-      include: { caja: true },
-    });
+    return {
+      totalEfectivo: redondearImporte(totalEfectivo),
+      totalTarjeta: redondearImporte(totalTarjeta),
+      totalVales: redondearImporte(totalVales),
+      totalGlobal: redondearImporte(totalEfectivo + totalTarjeta + totalVales),
+    };
   }
 }

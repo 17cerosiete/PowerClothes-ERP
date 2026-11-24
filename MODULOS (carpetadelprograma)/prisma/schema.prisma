@@ -286,6 +286,11 @@ model CajaDiaria {
   estado          String    @default("abierta") @db.VarChar(20)
   aperturaAt      DateTime  @default(now())
   cierreAt        DateTime?
+  denominacionesApertura Json?
+  denominacionesCierre   Json?
+  efectivoEsperado       Decimal? @db.Decimal(10, 2)
+  efectivoContado        Decimal? @db.Decimal(10, 2)
+  diferenciaEfectivo     Decimal? @db.Decimal(10, 2)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 

@@ -12,6 +12,37 @@ export interface LoginResponse {
   usuario: Usuario;
 }
 
+export type ConteoDenominaciones = Record<string, number>;
+
+export interface CajaDiaria {
+  id: string;
+  cajaId: string;
+  caja?: { codigo: string; nombre: string };
+  fecha: string;
+  saldoInicial: string;
+  totalEfectivo: string;
+  totalTarjeta: string;
+  totalVales: string;
+  totalGlobal: string;
+  estado: string;
+  aperturaAt: string;
+  cierreAt?: string | null;
+  denominacionesApertura?: ConteoDenominaciones | null;
+  denominacionesCierre?: ConteoDenominaciones | null;
+  efectivoEsperado?: string | null;
+  efectivoContado?: string | null;
+  diferenciaEfectivo?: string | null;
+}
+
+export interface ResumenCaja {
+  saldoInicial: number;
+  totalEfectivo: number;
+  totalTarjeta: number;
+  totalVales: number;
+  totalGlobal: number;
+  efectivoEsperado: number;
+}
+
 export interface Articulo {
   id: string;
   codigo: string;
@@ -192,11 +223,19 @@ export const pagos = {
 };
 
 export const cajaDiaria = {
-  listar: () => apiFetch<any[]>('/caja-diaria'),
-  obtenerAbierta: (cajaId: string) => apiFetch<any>(`/caja-diaria/abierta?cajaId=${cajaId}`),
-  abrir: (data: { cajaId: string; saldoInicial: number }) =>
-    apiFetch<any>('/caja-diaria', { method: 'POST', body: JSON.stringify(data) }),
-  cerrar: (id: string) => apiFetch<any>(`/caja-diaria/${id}/cerrar`, { method: 'PUT' }),
+  listar: (filtros?: { cajaId?: string; estado?: string }) => {
+    const qs = new URLSearchParams();
+    Object.entries(filtros ?? {}).forEach(([k, v]) => { if (v) qs.set(k, v); });
+    const sufijo = qs.toString() ? `?${qs.toString()}` : '';
+    return apiFetch<CajaDiaria[]>(`/caja-diaria${sufijo}`);
+  },
+  obtenerAbierta: (cajaId: string) => apiFetch<CajaDiaria | null>(`/caja-diaria/abierta?cajaId=${cajaId}`),
+  obtenerUltimaCerrada: (cajaId: string) => apiFetch<CajaDiaria | null>(`/caja-diaria/ultima-cerrada?cajaId=${cajaId}`),
+  resumen: (id: string) => apiFetch<ResumenCaja>(`/caja-diaria/${id}/resumen`),
+  abrir: (data: { cajaId: string; saldoInicial?: number; denominaciones?: ConteoDenominaciones }) =>
+    apiFetch<CajaDiaria>('/caja-diaria', { method: 'POST', body: JSON.stringify(data) }),
+  cerrar: (id: string, data?: { denominaciones?: ConteoDenominaciones }) =>
+    apiFetch<CajaDiaria>(`/caja-diaria/${id}/cerrar`, { method: 'PUT', body: JSON.stringify(data ?? {}) }),
 };
 
 export const clientes = {
