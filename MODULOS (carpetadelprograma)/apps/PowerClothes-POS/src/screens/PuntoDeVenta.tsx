@@ -11,6 +11,7 @@ import { Banknote, CircleX, Gift, LogOut, PackageSearch, Pause, Percent, Printer
 
 interface PuntoDeVentaProps {
   cajero?: string;
+  rol?: string;
   onSalir?: () => void;
 }
 
@@ -21,7 +22,7 @@ interface CajaDisponible {
   activa: boolean;
 }
 
-export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', onSalir }) => {
+export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', rol = '', onSalir }) => {
   const { state, actions } = useVentaState();
   const { lineas, cajaId, cliente, ivaPct, descuentoGlobalPct, esRegalo, serieTicket, total } = state;
   const { setCliente } = actions;
@@ -320,7 +321,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', on
             </div>
             <div className="pos-header-item">
               <span className="pos-label">Cajero</span>
-              <span className="pos-value">{cajero}</span>
+              <span className="pos-value">{cajero}{rol ? ` · ${rol}` : ''}</span>
             </div>
             <div className="pos-header-item">
               <span className="pos-label">Cliente (Ctrl+C)</span>

@@ -141,7 +141,7 @@ export const Shell: React.FC<ShellProps> = ({ usuario, onLogout }) => {
 
   const renderPantallaDirecta = () => {
     switch (ruta) {
-      case 'pos/venta': return <PuntoDeVenta cajero={usuario.nombre} onSalir={() => setHistory((prev) => popRoute(prev))} />;
+      case 'pos/venta': return <PuntoDeVenta cajero={usuario.nombreUsuario} rol={usuario.rol} onSalir={() => setHistory((prev) => popRoute(prev))} />;
       case 'pos/ventas': return <GestionVentasScreen />;
       case 'pos/cajas': return <GestionCajasScreen />;
       case 'pos/recientes': return <ArticulosVendidosRecientes />;
@@ -193,7 +193,7 @@ export const Shell: React.FC<ShellProps> = ({ usuario, onLogout }) => {
 
         <div className="shell-user-actions">
           <div className="user-badge-top">
-            <span className="user-name">{usuario.nombre}</span>
+            <span className="user-name">{usuario.nombreUsuario}</span>
             <span className="user-role">{usuario.rol}</span>
           </div>
           <button className="logout-btn" onClick={() => ruta ? handleEsc() : setDialogoSesion(true)} title={ruta ? 'Salir de la pantalla' : 'Cerrar sesión'}>
