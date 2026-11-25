@@ -172,7 +172,14 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
       }
       const qty = parseInt(cantidadInput) || 1;
 
-      if (qty <= 0) {
+      if (qty < 0) {
+        actions.agregarDevolucion(articulo);
+        setGaleriaArticuloId(articulo.id);
+        toast.info(`Devolución añadida: ${articulo.nombreModelo}`);
+        return;
+      }
+
+      if (qty === 0) {
         const existente = lineas.find((l) => l.articulo.id === articulo.id);
         if (!existente) {
           toast.error('No hay una línea de este artículo en el ticket para devolver');
@@ -253,7 +260,9 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
     setSelectedIndex(-1);
     setGaleriaArticuloId(null);
     setCliente(null);
-    toast.success(`Ticket ${venta.numeroTicket ?? venta.id} emitido`);
+    const numero = venta.numeroTicket ?? venta.id;
+    if (Number(venta.total) < 0) toast.success(`Devolución ${numero} registrada`);
+    else toast.success(`Ticket ${numero} emitido`);
   };
 
   const handlePonerEnEspera = async () => {
@@ -393,7 +402,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
       if (e.key === 'F12') {
         e.preventDefault();
         setCantidadInput('-1');
-        toast.info('Modo devolución (-1)');
+        toast.info('Modo devolución (-1): escanee el artículo a devolver');
         barcodeRef.current?.focus();
       }
       if (e.key === 'F8') {

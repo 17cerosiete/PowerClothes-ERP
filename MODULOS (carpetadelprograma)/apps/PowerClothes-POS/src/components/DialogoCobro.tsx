@@ -45,13 +45,15 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
   onClose,
   onComplete,
 }) => {
+  const esDevolucion = total < 0;
+  const importe = Math.abs(total);
   const [metodoPago, setMetodoPago] = useState<MetodoPago>('efectivo');
-  const [entregado, setEntregado] = useState<string>(total.toFixed(2));
+  const [entregado, setEntregado] = useState<string>(esDevolucion ? '0' : total.toFixed(2));
   const [codigoVale, setCodigoVale] = useState<string>('');
   const [isProcesando, setIsProcesando] = useState(false);
 
   const entregadoNum = parseFloat(entregado) || 0;
-  const cambio = entregadoNum - total;
+  const cambio = esDevolucion ? 0 : entregadoNum - total;
   const saldoVales = cliente ? Number(cliente.saldoVales ?? 0) : 0;
   const saldoRestante = saldoVales - total;
 
@@ -73,7 +75,7 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
   const handleConfirmar = async () => {
     if (isProcesando) return;
 
-    if (metodoPago === 'efectivo' && entregadoNum < total) {
+    if (!esDevolucion && metodoPago === 'efectivo' && entregadoNum < total) {
       toast.error('La cantidad entregada es menor al total');
       return;
     }
@@ -86,7 +88,7 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
         toast.error('Debe introducir el código del vale');
         return;
       }
-      if (saldoVales < total) {
+      if (!esDevolucion && saldoVales < total) {
         toast.error(`Saldo de vale insuficiente. Disponible: ${formatearImporteEuro(saldoVales)}`);
         return;
       }
@@ -103,7 +105,7 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
         clienteId: cliente?.id ?? undefined,
         ivaPct,
         descuentoPct: descuentoGlobalPct,
-        serieTicket,
+        serieTicket: esDevolucion ? 'DEV' : serieTicket,
         lineas: lineas.map((linea) => ({
           articuloId: linea.articulo.id,
           cantidad: linea.cantidad,
@@ -113,13 +115,13 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
       });
       const validada = await ventas.validar(creada.id, {
         metodoPago,
-        entregado: metodoPago === 'efectivo' ? entregadoNum : undefined,
+        entregado: metodoPago === 'efectivo' && !esDevolucion ? entregadoNum : undefined,
         codigoVale: metodoPago === 'vale' ? codigoVale.trim() : undefined,
       });
       const numero = validada.numeroTicket ?? creada.numeroTicket ?? creada.id;
       const etiqueta = METODOS.find((metodo) => metodo.clave === metodoPago)?.etiqueta ?? metodoPago;
-      toast.success(`Venta completada · Ticket ${numero} · ${etiqueta}`);
-      if (metodoPago === 'efectivo' && cambio > 0) {
+      toast.success(`${esDevolucion ? 'Devolución completada' : 'Venta completada'} · Ticket ${numero} · ${etiqueta}`);
+      if (!esDevolucion && metodoPago === 'efectivo' && cambio > 0) {
         toast.info(`Cambio: ${formatearImporteEuro(cambio)}`);
       }
       onComplete(validada);
@@ -168,7 +170,7 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
     <div className="cobro-overlay">
       <div className="cobro-card" ref={cardRef} tabIndex={-1}>
         <PanelTitulo
-          titulo="Completar Pago"
+          titulo={esDevolucion ? 'Completar Devolución' : 'Completar Pago'}
           tienda="01"
           caja={cajaId || '01'}
           version="0.1.0"
@@ -194,8 +196,8 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
             </div>
           )}
           <div className="summary-total">
-            <span>TOTAL:</span>
-            <span className="total-amount">{formatearImporteEuro(total)}</span>
+            <span>{esDevolucion ? 'A DEVOLVER:' : 'TOTAL:'}</span>
+            <span className="total-amount">{formatearImporteEuro(importe)}</span>
           </div>
         </div>
 
@@ -215,25 +217,31 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
 
         <div className="cobro-details">
           {metodoPago === 'efectivo' && (
-            <>
-              <div className="detail-group">
-                <label htmlFor="entregado">Entregado (€):</label>
-                <input
-                  id="entregado"
-                  type="number"
-                  step="0.01"
-                  className="cobro-input"
-                  value={entregado}
-                  onChange={(e) => setEntregado(e.target.value)}
-                />
+            esDevolucion ? (
+              <div className="cobro-info-msg">
+                Devolver {formatearImporteEuro(importe)}. El importe se descuenta de la caja y el stock vuelve al almacén.
               </div>
-              <div className="detail-group">
-                <label>Cambio (€):</label>
-                <div className={`cambio-display ${cambio >= 0 ? 'positive' : 'negative'}`}>
-                  {formatearImporteEuro(cambio)}
+            ) : (
+              <>
+                <div className="detail-group">
+                  <label htmlFor="entregado">Entregado (€):</label>
+                  <input
+                    id="entregado"
+                    type="number"
+                    step="0.01"
+                    className="cobro-input"
+                    value={entregado}
+                    onChange={(e) => setEntregado(e.target.value)}
+                  />
                 </div>
-              </div>
-            </>
+                <div className="detail-group">
+                  <label>Cambio (€):</label>
+                  <div className={`cambio-display ${cambio >= 0 ? 'positive' : 'negative'}`}>
+                    {formatearImporteEuro(cambio)}
+                  </div>
+                </div>
+              </>
+            )
           )}
 
           {metodoPago === 'tarjeta' && (
@@ -253,8 +261,8 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
                 <strong>{formatearImporteEuro(saldoVales)}</strong>
               </div>
               <div className="detail-group">
-                <label>Saldo restante:</label>
-                <strong className={saldoRestante < 0 ? 'saldo-insuficiente' : ''}>
+                <label>{esDevolucion ? 'Saldo tras devolución:' : 'Saldo restante:'}</label>
+                <strong className={!esDevolucion && saldoRestante < 0 ? 'saldo-insuficiente' : ''}>
                   {formatearImporteEuro(saldoRestante)}
                 </strong>
               </div>
@@ -272,7 +280,7 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
               {!cliente && (
                 <p className="cobro-ayuda">Seleccione un cliente con Ctrl+C antes de continuar.</p>
               )}
-              {cliente && saldoRestante < 0 && (
+              {cliente && !esDevolucion && saldoRestante < 0 && (
                 <p className="cobro-error">El saldo del cliente no cubre el total del ticket.</p>
               )}
             </>
@@ -284,7 +292,7 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
             Cancelar (Esc)
           </button>
           <button className="btn-confirm" onClick={() => void handleConfirmar()} disabled={isProcesando}>
-            {isProcesando ? 'Procesando...' : 'Confirmar Pago (Intro)'}
+            {isProcesando ? 'Procesando...' : esDevolucion ? 'Confirmar Devolución (Intro)' : 'Confirmar Pago (Intro)'}
           </button>
         </div>
       </div>

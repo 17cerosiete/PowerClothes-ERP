@@ -25,6 +25,7 @@ export interface VentaState {
 
 type VentaAction =
   | { type: 'AGREGAR_ARTICULO'; payload: { articulo: Articulo; cantidad?: number } }
+  | { type: 'AGREGAR_DEVOLUCION'; payload: { articulo: Articulo } }
   | { type: 'QUITAR_LINEA'; payload: string }
   | { type: 'MODIFICAR_CANTIDAD'; payload: { id: string; cantidad: number } }
   | { type: 'APLICAR_DESCUENTO_LINEA'; payload: { id: string; descuentoPct: number } }
@@ -98,6 +99,20 @@ function reducer(state: VentaState, action: VentaAction): VentaState {
       return calcularTotales({ ...state, lineas: nuevasLineas });
     }
 
+    case 'AGREGAR_DEVOLUCION': {
+      const { articulo } = action.payload;
+      const precioVenta = parseFloat(articulo.precioVenta || '0');
+      const nuevaLinea: LineaVentaLocal = {
+        id: crypto.randomUUID(),
+        articulo,
+        cantidad: -1,
+        precioVenta,
+        descuentoPct: 0,
+        subtotal: subtotalLinea(-1, precioVenta, 0),
+      };
+      return calcularTotales({ ...state, lineas: [...state.lineas, nuevaLinea] });
+    }
+
     case 'QUITAR_LINEA': {
       const nuevasLineas = state.lineas.filter(l => l.id !== action.payload);
       return calcularTotales({ ...state, lineas: nuevasLineas });
@@ -165,6 +180,7 @@ export function useVentaState() {
 
   const actions = {
     agregarArticulo: (articulo: Articulo, cantidad?: number) => dispatch({ type: 'AGREGAR_ARTICULO', payload: { articulo, cantidad } }),
+    agregarDevolucion: (articulo: Articulo) => dispatch({ type: 'AGREGAR_DEVOLUCION', payload: { articulo } }),
     quitarLinea: (id: string) => dispatch({ type: 'QUITAR_LINEA', payload: id }),
     modificarCantidad: (id: string, cantidad: number) => dispatch({ type: 'MODIFICAR_CANTIDAD', payload: { id, cantidad } }),
     aplicarDescuentoLinea: (id: string, descuentoPct: number) => dispatch({ type: 'APLICAR_DESCUENTO_LINEA', payload: { id, descuentoPct } }),

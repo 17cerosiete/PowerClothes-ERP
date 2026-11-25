@@ -226,8 +226,9 @@ export class VentasController {
       throw new BadRequestException('Una venta debe incluir al menos una línea');
     }
     for (const linea of body.lineas) {
-      if (!linea.articuloId || !Number.isInteger(Number(linea.cantidad)) || Number(linea.cantidad) <= 0) {
-        throw new BadRequestException('Cada línea debe indicar un artículo y una cantidad entera positiva');
+      // Una cantidad -1 identifica una devolución; 0 no es una línea válida.
+      if (!linea.articuloId || !Number.isInteger(Number(linea.cantidad)) || Number(linea.cantidad) === 0) {
+        throw new BadRequestException('Cada línea debe indicar un artículo y una cantidad entera distinta de cero');
       }
       if (!Number.isFinite(Number(linea.precioVenta)) || Number(linea.precioVenta) < 0) {
         throw new BadRequestException('El precio de venta debe ser válido');
@@ -269,15 +270,19 @@ export class VentasController {
       let siguiente = 1;
       if (ultima?.identificadorVenta) {
         const partes = ultima.identificadorVenta.split('-');
-        if (partes.length >= 4) {
+        // El último bloque es siempre la secuencia, tanto en identificadores
+        // antiguos de 3 bloques como en los actuales de 4.
+        if (partes.length >= 2) {
           const num = parseInt(partes[partes.length - 1], 10);
           if (!isNaN(num)) siguiente = num + 1;
         }
       }
       const identificadorVenta = `${cajaCodigo}-${año}-${String(siguiente).padStart(6, '0')}`;
 
-      // Calcular total sin IVA (el IVA está incluido en el PVP)
+      // Calcular total sin IVA (el IVA está incluido en el PVP). Una línea con
+      // cantidad negativa convierte el borrador en devolución.
       const total = body.lineas.reduce((sum, linea) => sum + (Number(linea.cantidad) * Number(linea.precioVenta) * (1 - Number(linea.descuentoPct ?? 0) / 100)), 0);
+      const esDevolucion = body.lineas.some((linea) => Number(linea.cantidad) < 0);
 
       const venta = await tx.venta.create({
         data: {
@@ -289,7 +294,7 @@ export class VentasController {
           ivaPct: new Prisma.Decimal(Number(body.ivaPct ?? 21)),
           descuentoPct: new Prisma.Decimal(Number(body.descuentoPct ?? 0)),
           estado: 'pendiente',
-          serieTicket: body.serieTicket?.trim() || 'GENERAL',
+          serieTicket: esDevolucion ? 'DEV' : body.serieTicket?.trim() || 'GENERAL',
           identificadorVenta,
           version: 1,
           lineas: {
@@ -344,7 +349,11 @@ export class VentasController {
       );
       const conDescuento = base * (1 - Number(venta.descuentoPct ?? 0) / 100);
       const total = Number((conDescuento * (1 + Number(venta.ivaPct ?? 0) / 100)).toFixed(2));
-      if (metodo === 'efectivo' && body?.entregado !== undefined) {
+      const esDevolucion = venta.lineas.some((linea) => Number(linea.cantidad) < 0);
+      if (esDevolucion && venta.lineas.some((linea) => Number(linea.cantidad) > 0)) {
+        throw new BadRequestException('No se pueden mezclar ventas y devoluciones en el mismo ticket');
+      }
+      if (metodo === 'efectivo' && body?.entregado !== undefined && !esDevolucion) {
         const entregado = Number(body.entregado);
         if (!Number.isFinite(entregado) || entregado < total) {
           throw new BadRequestException('La cantidad entregada es menor al total de la venta');
@@ -356,19 +365,28 @@ export class VentasController {
       }
 
       for (const linea of venta.lineas) {
-        const actualizado = await tx.articulo.updateMany({
-          where: { id: linea.articuloId, stockActual: { gte: linea.cantidad } },
-          data: { stockActual: { decrement: linea.cantidad } },
-        });
-        if (actualizado.count !== 1) throw new ConflictException('No hay stock suficiente para completar la venta');
+        const cantidad = Number(linea.cantidad);
+        if (cantidad < 0) {
+          // Una devolución devuelve unidades al stock.
+          await tx.articulo.update({
+            where: { id: linea.articuloId },
+            data: { stockActual: { increment: Math.abs(cantidad) } },
+          });
+        } else {
+          const actualizado = await tx.articulo.updateMany({
+            where: { id: linea.articuloId, stockActual: { gte: cantidad } },
+            data: { stockActual: { decrement: cantidad } },
+          });
+          if (actualizado.count !== 1) throw new ConflictException('No hay stock suficiente para completar la venta');
+        }
       }
 
       await tx.movimientoStock.createMany({
         data: venta.lineas.map((linea) => ({
           articuloId: linea.articuloId,
-          tipo: 'SALIDA',
-          cantidad: linea.cantidad,
-          motivo: 'Venta',
+          tipo: Number(linea.cantidad) < 0 ? 'ENTRADA' : 'SALIDA',
+          cantidad: Math.abs(Number(linea.cantidad)),
+          motivo: esDevolucion ? 'Devolución' : 'Venta',
           referencia: venta.id,
           precioCoste: null,
         })),
@@ -399,9 +417,8 @@ export class VentasController {
         include: { lineas: true },
       });
 
-      const concepto = metodo === 'vale'
-        ? `Vale ${codigoVale}`
-        : `Cobro en ${metodo === 'efectivo' ? 'efectivo' : 'tarjeta'}`;
+      const medio = metodo === 'vale' ? `Vale ${codigoVale}` : metodo === 'efectivo' ? 'efectivo' : 'tarjeta';
+      const concepto = esDevolucion ? `Devolución con ${medio}` : metodo === 'vale' ? medio : `Cobro en ${medio}`;
       await tx.pago.create({
         data: {
           clienteId: venta.clienteId,
@@ -416,6 +433,7 @@ export class VentasController {
         estado: venta.estado,
         metodoPago: metodo,
         codigoVale: metodo === 'vale' ? codigoVale : undefined,
+        esDevolucion,
       });
       return actualizada;
     });
