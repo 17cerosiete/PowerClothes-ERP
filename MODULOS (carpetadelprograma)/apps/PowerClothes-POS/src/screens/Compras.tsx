@@ -6,7 +6,7 @@ import { SectionCard } from '../components/common/SectionCard';
 import { MensajeVacio } from '../components/common/MensajeVacio';
 import { BadgeEstado } from '../components/common/BadgeEstado';
 import { BtnIcon } from '../components/common/BtnIcon';
-import { articulos, compras, proveedores, type Articulo, type FamiliaTallasArticulo } from '../api/endpoints';
+import { articulos, catalogos, compras, proveedores, type Articulo, type CatalogoTemporada, type FamiliaTallasArticulo } from '../api/endpoints';
 import { Barcode39 } from '../components/Barcode39';
 import { TablaVirtualizada, type ColumnaListado } from '../components/TablaVirtualizada';
 import { Dialogo } from '../components/Dialogo';
@@ -423,12 +423,17 @@ const ImprimirEtiquetasModal: React.FC<{ compraId: string; referencia: string; l
 const NuevaCompraModal: React.FC<{ onCerrar: () => void; onGuardado: () => void }> = ({ onCerrar, onGuardado }) => {
   const [proveedorId, setProveedorId] = useState('');
   const [proveedores, setProveedores] = useState<ProveedorSimple[]>([]);
+  const [temporadas, setTemporadas] = useState<CatalogoTemporada[]>([]);
+  const [temporadaId, setTemporadaId] = useState('');
+  const [frecuencia, setFrecuencia] = useState<2 | 4 | 12>(2);
+  const [anioGenerar, setAnioGenerar] = useState(new Date().getFullYear());
   const [lineas, setLineas] = useState<LineaCompraCaptura[]>([crearLineaCompraCaptura()]);
   const [dialogoSalida, setDialogoSalida] = useState<'aceptar' | 'cancelar' | null>(null);
   const tablaLineasRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     cargarProveedores();
+    void cargarTemporadas();
   }, []);
 
   useEffect(() => {
@@ -449,6 +454,35 @@ const NuevaCompraModal: React.FC<{ onCerrar: () => void; onGuardado: () => void 
       setProveedores(await res.json());
     } catch (e: any) {
       toast.error('Error cargando proveedores');
+    }
+  };
+
+  const cargarTemporadas = async (frecuenciaActual: number = frecuencia) => {
+    try {
+      const actual = await catalogos.temporadaActual(frecuenciaActual);
+      const lista = await catalogos.temporadas();
+      setTemporadas(lista);
+      setTemporadaId((idActual) => idActual || actual.id);
+    } catch (e: any) {
+      toast.error(e.message || 'Error cargando temporadas');
+    }
+  };
+
+  const cambiarFrecuencia = async (valor: number) => {
+    const nuevaFrecuencia = Number(valor) as 2 | 4 | 12;
+    setFrecuencia(nuevaFrecuencia);
+    setTemporadaId('');
+    await cargarTemporadas(nuevaFrecuencia);
+  };
+
+  const generarTemporadas = async () => {
+    try {
+      const generadas = await catalogos.generarTemporadas(anioGenerar, frecuencia);
+      setTemporadas(await catalogos.temporadas());
+      toast.success(`${generadas.length} temporadas disponibles para ${anioGenerar}`);
+      if (!temporadaId && generadas.length) setTemporadaId(generadas[0].id);
+    } catch (e: any) {
+      toast.error(e.message || 'No se pudieron generar las temporadas');
     }
   };
 
@@ -539,6 +573,7 @@ const NuevaCompraModal: React.FC<{ onCerrar: () => void; onGuardado: () => void 
 
   const solicitarGuardado = () => {
     if (!proveedorId) { toast.error('Selecciona un proveedor'); return; }
+    if (!temporadaId) { toast.error('Selecciona la temporada de la compra'); return; }
     const lineasValidas = lineas.flatMap((linea) => linea.tallas.flatMap((talla) => {
       const cantidad = linea.cantidades[talla] || 0;
       const articulo = linea.variantes[talla];
@@ -552,14 +587,15 @@ const NuevaCompraModal: React.FC<{ onCerrar: () => void; onGuardado: () => void 
     const lineasValidas = lineas.flatMap((linea) => linea.tallas.flatMap((talla) => {
       const cantidad = linea.cantidades[talla] || 0;
       const articulo = linea.variantes[talla];
-      return articulo && cantidad > 0 ? [{ articuloId: articulo.id, cantidad, precioCoste: linea.precioCoste }] : [];
+      return articulo && cantidad > 0 ? [{ articuloId: articulo.id, cantidad, precioCoste: linea.precioCoste, temporadaId }] : [];
     }));
     try {
-      const token = localStorage.getItem('token');
-      await fetch('/compras', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ proveedorId, referencia: `CMP-${Date.now()}`, ivaPct: 21, lineas: lineasValidas }),
+      await compras.crear({
+        proveedorId,
+        referencia: `CMP-${Date.now()}`,
+        ivaPct: 21,
+        temporadaId,
+        lineas: lineasValidas,
       });
       toast.success('Compra creada');
       onGuardado();
@@ -582,6 +618,29 @@ const NuevaCompraModal: React.FC<{ onCerrar: () => void; onGuardado: () => void 
                 <option value="">Seleccionar...</option>
                 {proveedores.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
               </select>
+            </div>
+            <div className="form-group">
+              <label>Temporada de la compra</label>
+              <select className="input" value={temporadaId} onChange={(e) => setTemporadaId(e.target.value)}>
+                <option value="">Seleccionar...</option>
+                {temporadas.map(t => <option key={t.id} value={t.id}>{t.nombre} ({t.clave}) · {t.frecuencia}/año</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Periodos al año</label>
+              <select className="input" value={frecuencia} onChange={(e) => void cambiarFrecuencia(Number(e.target.value))}>
+                <option value={2}>2 · Semestres</option>
+                <option value={4}>4 · Trimestres</option>
+                <option value={12}>12 · Meses</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Año</label>
+              <input className="input" type="number" min={2000} max={2100} value={anioGenerar} onChange={(e) => setAnioGenerar(Number(e.target.value))} />
+            </div>
+            <div className="form-group">
+              <label>&nbsp;</label>
+              <button className="btn" type="button" onClick={() => void generarTemporadas()}>Generar</button>
             </div>
           </div>
 

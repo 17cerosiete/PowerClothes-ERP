@@ -83,6 +83,13 @@ export interface Catalogo {
   nombre: string;
 }
 
+export interface CatalogoTemporada extends Catalogo {
+  anio: number;
+  periodo: number;
+  frecuencia: number;
+  activo: boolean;
+}
+
 export interface Cliente {
   id: string;
   nombre: string;
@@ -257,7 +264,7 @@ export const cajas = {
 
 export const compras = {
   listar: () => apiFetch<any[]>('/compras'),
-  crear: (data: { proveedorId: string; referencia?: string; ivaPct?: number; descuentoPct?: number; lineas: Array<{ articuloId: string; cantidad: number; precioCoste: number }> }) =>
+  crear: (data: { proveedorId: string; referencia?: string; ivaPct?: number; descuentoPct?: number; temporadaId?: string | null; lineas: Array<{ articuloId: string; cantidad: number; precioCoste: number; temporadaId?: string | null }> }) =>
     apiFetch<any>('/compras', { method: 'POST', body: JSON.stringify(data) }),
   validar: (id: string) => apiFetch<any>(`/compras/${id}/validar`, { method: 'PUT' }),
   anular: (id: string) => apiFetch<any>(`/compras/${id}/anular`, { method: 'PUT' }),
@@ -271,7 +278,9 @@ export const catalogos = {
   grupos: () => apiFetch<Catalogo[]>('/catalogos/grupos'),
   secciones: () => apiFetch<Catalogo[]>('/catalogos/secciones'),
   colores: () => apiFetch<Catalogo[]>('/catalogos/colores'),
-  temporadas: () => apiFetch<Catalogo[]>('/catalogos/temporadas'),
+  temporadas: () => apiFetch<CatalogoTemporada[]>('/catalogos/temporadas'),
+  temporadaActual: (frecuencia: number = 2) => apiFetch<CatalogoTemporada>(`/catalogos/temporadas/actual?frecuencia=${frecuencia}`),
+  generarTemporadas: (anio: number, frecuencia: number) => apiFetch<CatalogoTemporada[]>('/catalogos/temporadas/generar', { method: 'POST', body: JSON.stringify({ anio, frecuencia }) }),
   tiposTalla: () => apiFetch<Catalogo[]>('/catalogos/tipos-talla'),
 };
 

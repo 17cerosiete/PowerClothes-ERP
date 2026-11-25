@@ -59,6 +59,7 @@ export class StockController {
       motivo?: string;
       referencia?: string;
       precioCoste?: number;
+      temporadaId?: string | null;
     },
     @CurrentUser() usuario: UsuarioAutenticado,
     @Headers('x-pc') pc?: string,
@@ -79,6 +80,10 @@ export class StockController {
       });
       if (!articulo) {
         throw new NotFoundException('Artículo no encontrado');
+      }
+      if (body.temporadaId) {
+        const temporada = await tx.temporada.findUnique({ where: { id: body.temporadaId }, select: { id: true } });
+        if (!temporada) throw new NotFoundException('Temporada no encontrada');
       }
 
       const salida = body.tipo === 'SALIDA' || body.tipo === 'TRANSFERENCIA';
@@ -114,6 +119,7 @@ export class StockController {
           motivo: body.motivo ?? body.tipo,
           referencia: body.referencia ?? `stock-${Date.now()}`,
           precioCoste: body.precioCoste === undefined ? null : new Prisma.Decimal(body.precioCoste),
+          temporadaId: body.temporadaId ?? null,
         },
       });
       await tx.auditoria.create({

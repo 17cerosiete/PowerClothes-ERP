@@ -58,12 +58,21 @@ model TallaValor {
 }
 
 model Temporada {
-  id        String    @id @default(cuid())
-  clave     String    @unique @db.VarChar(20)
-  nombre    String    @db.VarChar(60)
-  articulos Articulo[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id           String    @id @default(cuid())
+  clave        String    @unique @db.VarChar(20)
+  nombre       String    @db.VarChar(60)
+  anio         Int
+  periodo      Int
+  frecuencia   Int       @default(2)
+  activo       Boolean   @default(true)
+  articulos    Articulo[]
+  compras      Compra[]
+  lineasCompra LineaCompra[]
+  movimientos  MovimientoStock[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([anio, frecuencia, periodo])
 }
 
 model Articulo {
@@ -113,18 +122,24 @@ model Articulo {
 }
 
 model MovimientoStock {
-  id          String    @id @default(cuid())
+  id          String     @id @default(cuid())
   articuloId  String
-  articulo    Articulo  @relation(fields: [articuloId], references: [id], onDelete: Cascade)
-  tipo        String    @db.VarChar(30)
+  articulo    Articulo   @relation(fields: [articuloId], references: [id], onDelete: Cascade)
+  compraId    String?
+  compra      Compra?    @relation(fields: [compraId], references: [id], onDelete: SetNull)
+  temporadaId String?
+  temporada   Temporada? @relation(fields: [temporadaId], references: [id], onDelete: SetNull)
+  tipo        String     @db.VarChar(30)
   cantidad    Int
-  motivo      String?   @db.VarChar(120)
-  referencia  String?   @db.VarChar(120)
-  precioCoste Decimal?  @db.Decimal(10, 2)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  motivo      String?    @db.VarChar(120)
+  referencia  String?    @db.VarChar(120)
+  precioCoste Decimal?   @db.Decimal(10, 2)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
 
   @@index([articuloId, createdAt])
+  @@index([compraId])
+  @@index([temporadaId])
 }
 
 model Proveedor {
@@ -146,12 +161,15 @@ model Compra {
   id            String        @id @default(cuid())
   proveedorId   String
   proveedor     Proveedor     @relation(fields: [proveedorId], references: [id])
+  temporadaId   String?
+  temporada     Temporada?    @relation(fields: [temporadaId], references: [id], onDelete: SetNull)
   referencia    String        @db.VarChar(80)
   total         Decimal       @db.Decimal(12, 2)
   ivaPct        Decimal       @db.Decimal(5, 2)
   descuentoPct  Decimal       @db.Decimal(5, 2)
   estado        String        @default("pendiente") @db.VarChar(30)
   lineas        LineaCompra[]
+  movimientos   MovimientoStock[]
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 }
@@ -162,6 +180,8 @@ model LineaCompra {
   compra        Compra    @relation(fields: [compraId], references: [id], onDelete: Cascade)
   articuloId    String
   articulo      Articulo  @relation(fields: [articuloId], references: [id])
+  temporadaId   String?
+  temporada     Temporada? @relation(fields: [temporadaId], references: [id], onDelete: SetNull)
   cantidad      Int
   precioCoste   Decimal   @db.Decimal(10, 2)
   descuentoPct  Decimal   @db.Decimal(5, 2) @default(0)
@@ -185,10 +205,10 @@ model Venta {
   estado            String        @default("pendiente") @db.VarChar(30) // pendiente, cobrada, anulada, reabierta
   serieTicket       String        @default("GENERAL") @db.VarChar(30)
   numeroTicket      String?       @unique @db.VarChar(80)
-  identificadorVenta String?     @unique @db.VarChar(80) // {caja}-{año}-{nº de 6 dígitos}
-  version           Int           @default(1) // versión de la venta para reabrir/corregir
-  versionOriginalId String?       @db.VarChar(80) // id de la versión original si es reabierta
-  motivoAnulacion   String?       @db.VarChar(255) // motivo de anulación
+  identificadorVenta String?     @unique @db.VarChar(80) // {caja}-{aÃƒÂ±o}-{nÃ‚Âº de 6 dÃƒÂ­gitos}
+  version           Int           @default(1) // versiÃƒÂ³n de la venta para reabrir/corregir
+  versionOriginalId String?       @db.VarChar(80) // id de la versiÃƒÂ³n original si es reabierta
+  motivoAnulacion   String?       @db.VarChar(255) // motivo de anulaciÃƒÂ³n
   esRegalo          Boolean       @default(false)
   tipoIvaVenta      String?       @db.VarChar(20) // enganche futuro para tipo de IVA de venta
   lineas            LineaVenta[]
@@ -421,9 +441,9 @@ model LineaVenta {
   cantidad      Int
   precioVenta   Decimal   @db.Decimal(10, 2)   // precio aplicado en la venta (puede ser rebaja)
   precioPVPOriginal Decimal? @db.Decimal(10, 2) // PVP original antes de rebaja
-  precioAplicado  Decimal?  @db.Decimal(10, 2)   // precio real aplicado en esta línea (con rebaja si aplica)
+  precioAplicado  Decimal?  @db.Decimal(10, 2)   // precio real aplicado en esta lÃƒÂ­nea (con rebaja si aplica)
   descuentoPct    Decimal   @db.Decimal(5, 2) @default(0)
-  vendidoEnRebaja Boolean   @default(false)   // indica si se vendió con precio de rebaja
+  vendidoEnRebaja Boolean   @default(false)   // indica si se vendiÃƒÂ³ con precio de rebaja
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }

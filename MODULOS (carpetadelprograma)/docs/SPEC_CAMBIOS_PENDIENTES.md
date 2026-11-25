@@ -26,3 +26,4 @@ Este documento separa el trabajo ya realizado de las propuestas que aún requier
 - Hacer pasadas visuales adicionales de ajuste tras aportar fotos de menú/producto; la comparación actual documenta las diferencias restantes en `docs/comparativas/README.md`.
 
 La estructura no debe ampliarse con nuevas pantallas sin orden explícita del usuario.
+- Tarea 7 (aprobada): temporadas flexibles. Cada temporada guarda año, periodo y frecuencia; la frecuencia puede ser 2 (semestres: Invierno/Verano), 4 (trimestres) o 12 (meses), y se pueden generar las temporadas de cualquier año desde "Nueva Compra". La compra y cada línea recuerdan su temporada; al validar, el modelo repetido suma stock al MISMO artículo y solo se le actualiza la temporada si la nueva es posterior. Cada movimiento de stock queda trazado con la compra y la temporada de origen. No cambia rutas ni menús de `estructura.json`.

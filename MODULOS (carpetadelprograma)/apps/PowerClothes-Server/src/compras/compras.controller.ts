@@ -7,12 +7,14 @@ import { ComprasDocumentosService } from './compras-documentos.service';
 import { EtiquetasService } from './etiquetas.service';
 import { RequireRoles } from '../auth/roles.decorator';
 import { SessionGuard } from '../auth/session.guard';
+import { esPosterior } from '../catalogos/temporadas';
 
 type LineaCompraBody = {
   articuloId: string;
   cantidad: number;
   precioCoste: number;
   descuentoPct?: number;
+  temporadaId?: string | null;
 };
 
 @Controller('compras')
@@ -86,7 +88,7 @@ export class ComprasController {
   }
 
   @Post()
-  async create(@Body() body: { proveedorId: string; referencia?: string; ivaPct?: number; descuentoPct?: number; lineas: LineaCompraBody[] }) {
+  async create(@Body() body: { proveedorId: string; referencia?: string; ivaPct?: number; descuentoPct?: number; temporadaId?: string | null; lineas: LineaCompraBody[] }) {
     if (!Array.isArray(body.lineas) || body.lineas.length === 0) {
       throw new BadRequestException('Una compra debe incluir al menos una línea');
     }
@@ -113,15 +115,22 @@ export class ComprasController {
       const articulos = await tx.articulo.findMany({ where: { id: { in: articuloIds } }, select: { id: true } });
       if (articulos.length !== articuloIds.length) throw new NotFoundException('Uno o varios artículos no existen');
 
+      const temporadaIds = [...new Set([body.temporadaId, ...body.lineas.map((linea) => linea.temporadaId)].filter((id): id is string => Boolean(id)))];
+      if (temporadaIds.length) {
+        const encontradas = await tx.temporada.count({ where: { id: { in: temporadaIds } } });
+        if (encontradas !== temporadaIds.length) throw new NotFoundException('Una o varias temporadas no existen');
+      }
+
       return tx.compra.create({
         data: {
           proveedorId: body.proveedorId,
+          temporadaId: body.temporadaId ?? null,
           referencia: body.referencia ?? `CMP-${Date.now()}`,
           total: new Prisma.Decimal(total),
           ivaPct: Number(body.ivaPct ?? 21),
           descuentoPct: Number(body.descuentoPct ?? 0),
           estado: 'pendiente',
-          lineas: { create: body.lineas.map((linea) => ({ articuloId: linea.articuloId, cantidad: Number(linea.cantidad), precioCoste: new Prisma.Decimal(linea.precioCoste), descuentoPct: Number(linea.descuentoPct ?? 0) })) },
+          lineas: { create: body.lineas.map((linea) => ({ articuloId: linea.articuloId, temporadaId: linea.temporadaId ?? body.temporadaId ?? null, cantidad: Number(linea.cantidad), precioCoste: new Prisma.Decimal(linea.precioCoste), descuentoPct: Number(linea.descuentoPct ?? 0) })) },
         },
         include: { proveedor: true, lineas: true },
       });
@@ -137,9 +146,39 @@ export class ComprasController {
       if (compra.estado !== 'pendiente') throw new BadRequestException('Solo se puede validar una compra pendiente');
 
       for (const linea of compra.lineas) {
-        await tx.articulo.update({ where: { id: linea.articuloId }, data: { stockActual: { increment: linea.cantidad } } });
+        const temporadaId = linea.temporadaId ?? compra.temporadaId;
+        const temporada = temporadaId
+          ? await tx.temporada.findUnique({ where: { id: temporadaId } })
+          : null;
+        const articulo = await tx.articulo.findUnique({
+          where: { id: linea.articuloId },
+          include: { temporada: true },
+        });
+        if (!articulo) throw new NotFoundException('Artículo no encontrado');
+
+        // Repetir el modelo suma stock al MISMO artículo; solo se actualiza su
+        // temporada cuando llega una más reciente que la que tenía.
+        const actualizarTemporada = temporada && (!articulo.temporada || esPosterior(temporada, articulo.temporada));
+        await tx.articulo.update({
+          where: { id: linea.articuloId },
+          data: {
+            stockActual: { increment: linea.cantidad },
+            ...(actualizarTemporada ? { temporadaId: temporada.id } : {}),
+          },
+        });
+
+        // Cada unidad queda trazada con la compra y la temporada de entrada.
         await tx.movimientoStock.create({
-          data: { articuloId: linea.articuloId, tipo: 'ENTRADA', cantidad: linea.cantidad, motivo: 'Recepción de compra', referencia: compra.referencia, precioCoste: linea.precioCoste },
+          data: {
+            articuloId: linea.articuloId,
+            compraId: compra.id,
+            temporadaId: temporada?.id ?? null,
+            tipo: 'ENTRADA',
+            cantidad: linea.cantidad,
+            motivo: temporada ? `Recepción de compra · ${temporada.nombre}` : 'Recepción de compra',
+            referencia: compra.referencia,
+            precioCoste: linea.precioCoste,
+          },
         });
       }
       return tx.compra.update({ where: { id }, data: { estado: 'validada' } });
