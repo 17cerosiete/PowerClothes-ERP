@@ -47,6 +47,7 @@ interface ProveedorSimple {
 interface LineaCompraCaptura {
   id: string;
   codigo: string;
+  codigoMadre: string;
   articuloBase: Articulo | null;
   tallas: string[];
   variantes: Record<string, Articulo>;
@@ -58,6 +59,7 @@ interface LineaCompraCaptura {
 const crearLineaCompraCaptura = (): LineaCompraCaptura => ({
   id: crypto.randomUUID(),
   codigo: '',
+  codigoMadre: '',
   articuloBase: null,
   tallas: [],
   variantes: {},
@@ -450,25 +452,36 @@ const NuevaCompraModal: React.FC<{ onCerrar: () => void; onGuardado: () => void 
     }
   };
 
-  const buscarFamilia = async (filaId: string) => {
+  const buscarFamilia = async (filaId: string, campo: 'codigo' | 'codigoMadre' = 'codigo') => {
     const fila = lineas.find((linea) => linea.id === filaId);
-    if (!fila?.codigo.trim()) return;
+    const termino = (campo === 'codigoMadre' ? fila?.codigoMadre : fila?.codigo)?.trim();
+    if (!termino) return;
     setLineas((actuales) => actuales.map((linea) => linea.id === filaId ? { ...linea, buscando: true } : linea));
     try {
-      const familia: FamiliaTallasArticulo | null = await articulos.buscarSeriePorCodigo(fila.codigo.trim());
+      const familia: FamiliaTallasArticulo | null = await articulos.buscarSeriePorCodigo(termino);
       if (!familia) {
-        toast.error(`No se encontró el artículo ${fila.codigo}`);
+        toast.error(`No se encontró el artículo ${termino}`);
         setLineas((actuales) => actuales.map((linea) => linea.id === filaId ? { ...linea, buscando: false } : linea));
         return;
       }
       const variantes = Object.fromEntries(familia.variantes.map((articulo) => [articulo.tallaValor.valor, articulo]));
       const tallas = familia.tallas;
       setLineas((actuales) => actuales.map((linea) => linea.id === filaId
-        ? { ...linea, codigo: familia.base.codigoBarras || familia.base.codigo, articuloBase: familia.base, tallas, variantes, cantidades: {}, precioCoste: Number(familia.base.precioCoste), buscando: false }
+        ? {
+            ...linea,
+            codigo: familia.base.codigoBarras || familia.base.codigo,
+            codigoMadre: familia.base.codigoMadre || linea.codigoMadre,
+            articuloBase: familia.base,
+            tallas,
+            variantes,
+            cantidades: {},
+            precioCoste: Number(familia.base.precioCoste),
+            buscando: false,
+          }
         : linea));
       requestAnimationFrame(() => tablaLineasRef.current?.querySelector<HTMLInputElement>(`[data-fila="${filaId}"][data-columna="talla-0"]`)?.focus());
     } catch (error: any) {
-      toast.error(error.message || `No se pudo buscar el artículo ${fila.codigo}`);
+      toast.error(error.message || `No se pudo buscar el artículo ${termino}`);
       setLineas((actuales) => actuales.map((linea) => linea.id === filaId ? { ...linea, buscando: false } : linea));
     }
   };
@@ -485,9 +498,9 @@ const NuevaCompraModal: React.FC<{ onCerrar: () => void; onGuardado: () => void 
     if (event.key === 'F2') {
       event.preventDefault();
       event.currentTarget.focus();
-    } else if (event.key === 'Tab' && columnaIndex === 0 && !event.shiftKey) {
+    } else if (event.key === 'Tab' && columnaIndex <= 1 && !event.shiftKey) {
       event.preventDefault();
-      void buscarFamilia(filaId);
+      void buscarFamilia(filaId, columnaId === 'codigoMadre' ? 'codigoMadre' : 'codigo');
     } else if (event.key === 'Enter' || event.key === 'ArrowDown') {
       event.preventDefault();
       const siguienteFila = lineas[filaIndex + 1];
@@ -496,12 +509,18 @@ const NuevaCompraModal: React.FC<{ onCerrar: () => void; onGuardado: () => void 
       event.preventDefault();
       const filaAnterior = lineas[filaIndex - 1];
       if (filaAnterior) enfocarCelda(filaAnterior.id, columnaId);
-    } else if (event.key === 'ArrowRight' && columnaIndex < (lineas[filaIndex]?.tallas.length ?? 0)) {
+    } else if (event.key === 'ArrowRight' && columnaIndex === 0) {
       event.preventDefault();
-      enfocarCelda(filaId, `talla-${columnaIndex}`);
-    } else if (event.key === 'ArrowLeft' && columnaIndex > 0) {
+      enfocarCelda(filaId, 'codigoMadre');
+    } else if (event.key === 'ArrowRight' && columnaIndex > 0 && columnaIndex <= (lineas[filaIndex]?.tallas.length ?? 0)) {
       event.preventDefault();
-      enfocarCelda(filaId, columnaIndex === 1 ? 'codigo' : `talla-${columnaIndex - 2}`);
+      enfocarCelda(filaId, `talla-${columnaIndex - 1}`);
+    } else if (event.key === 'ArrowLeft' && columnaIndex === 1) {
+      event.preventDefault();
+      enfocarCelda(filaId, 'codigo');
+    } else if (event.key === 'ArrowLeft' && columnaIndex > 1) {
+      event.preventDefault();
+      enfocarCelda(filaId, `talla-${columnaIndex - 2}`);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       setDialogoSalida('cancelar');
@@ -571,15 +590,16 @@ const NuevaCompraModal: React.FC<{ onCerrar: () => void; onGuardado: () => void 
             <div className="lineas-captura-scroll">
               <div className="lineas-captura" ref={tablaLineasRef}>
                 {lineas.map((linea, filaIndex) => {
-                  const columnas = `minmax(150px, 1.1fr) minmax(180px, 1.4fr) minmax(110px, .8fr) minmax(120px, .8fr) repeat(${linea.tallas.length}, minmax(72px, .55fr))`;
+                  const columnas = `minmax(150px, 1.1fr) minmax(150px, 1.1fr) minmax(180px, 1.4fr) minmax(110px, .8fr) minmax(120px, .8fr) minmax(100px, .7fr) repeat(${linea.tallas.length}, minmax(72px, .55fr))`;
                   return (
                     <section className="compra-familia" key={linea.id}>
                       <div className="compra-familia__cabecera" style={{ gridTemplateColumns: columnas }}>
-                        <span>Código / EAN</span><span>Modelo</span><span>Color</span><span>Proveedor</span><span>Coste</span>
+                        <span>Código / EAN</span><span>Código madre</span><span>Modelo</span><span>Color</span><span>Proveedor</span><span>Coste</span>
                         {linea.tallas.map((talla) => <span key={talla}>{talla}</span>)}
                       </div>
                       <div className="compra-familia__fila" style={{ gridTemplateColumns: columnas }}>
                         <input className="input" data-fila={linea.id} data-columna="codigo" value={linea.codigo} placeholder="6xxxxx" onChange={(event) => setLineas((actuales) => actuales.map((item) => item.id === linea.id ? { ...item, codigo: event.target.value, articuloBase: null, tallas: [], variantes: {}, cantidades: {} } : item))} onKeyDown={(event) => manejarTeclaCelda(event, filaIndex, 0, linea.id, 'codigo')} />
+                        <input className="input" data-fila={linea.id} data-columna="codigoMadre" value={linea.codigoMadre} placeholder="Madre (opcional)" title="Alfanumérico libre según marca. Permite localizar la familia sin duplicados." onChange={(event) => setLineas((actuales) => actuales.map((item) => item.id === linea.id ? { ...item, codigoMadre: event.target.value, articuloBase: null, tallas: [], variantes: {}, cantidades: {} } : item))} onKeyDown={(event) => manejarTeclaCelda(event, filaIndex, 1, linea.id, 'codigoMadre')} />
                         <span className="compra-familia__dato">{linea.articuloBase?.nombreModelo || (linea.buscando ? 'Buscando…' : '')}</span>
                         <span className="compra-familia__dato">{linea.articuloBase?.color.nombre || ''}</span>
                         <span className="compra-familia__dato">{linea.articuloBase?.proveedor || ''}</span>
@@ -587,11 +607,11 @@ const NuevaCompraModal: React.FC<{ onCerrar: () => void; onGuardado: () => void 
                         {linea.tallas.map((talla, tallaIndex) => <input key={talla} className="input compra-familia__cantidad" data-fila={linea.id} data-columna={`talla-${tallaIndex}`} type="number" min={0} value={linea.cantidades[talla] || 0} disabled={!linea.variantes[talla]} aria-label={`${linea.articuloBase?.nombreModelo || 'Artículo'} talla ${talla}`} onChange={(event) => actualizarCantidad(linea.id, talla, Number(event.target.value))} onKeyDown={(event) => manejarTeclaCelda(event, filaIndex, tallaIndex + 1, linea.id, `talla-${tallaIndex}`)} />)}
                       </div>
                       <div className="compra-familia__stock" style={{ gridTemplateColumns: columnas }}>
-                        <span>Stock disponible</span><span /><span /><span /><span />
+                        <span>Stock disponible</span><span /><span /><span /><span /><span />
                         {linea.tallas.map((talla) => <strong key={talla}>{linea.variantes[talla]?.stockActual ?? '—'}</strong>)}
                       </div>
                       <div className="compra-familia__pie">
-                        <span>{linea.articuloBase ? `${linea.articuloBase.tipoTalla.nombre} · ${linea.tallas.length} tallas` : 'Escanea o escribe el código y pulsa Tab'}</span>
+                        <span>{linea.articuloBase ? `${linea.articuloBase.tipoTalla.nombre} · ${linea.tallas.length} tallas · Madre: ${linea.articuloBase.codigoMadre || '-'}` : 'Escanea código, EAN o código madre y pulsa Tab'}</span>
                         <button className="btn btn-danger btn-sm" onClick={() => setLineas((actuales) => actuales.filter((item) => item.id !== linea.id))}>Eliminar fila</button>
                       </div>
                     </section>

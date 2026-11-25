@@ -70,6 +70,7 @@ model Articulo {
   id            String          @id @default(cuid())
   codigo        String          @unique @db.VarChar(40)
   codigoBarras  String?         @unique @db.VarChar(80)
+  codigoMadre   String?         @unique @db.VarChar(80)
   nombreModelo  String          @db.VarChar(120)
   descripcion   String?         @db.Text
   referencia    String?         @db.VarChar(80)

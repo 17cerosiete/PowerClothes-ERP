@@ -37,6 +37,7 @@ export const ArticuloFicha: React.FC<ArticuloFichaProps> = ({ articulo, onEditar
           <div className="articulo-ficha__rejilla">
             <Campo etiqueta="Código" valor={articulo.codigo} />
             <Campo etiqueta="Código de barras" valor={articulo.codigoBarras} />
+            <Campo etiqueta="Código madre" valor={articulo.codigoMadre} />
             <Campo etiqueta="Modelo" valor={articulo.nombreModelo} />
             <Campo etiqueta="Referencia" valor={articulo.referencia} />
             <Campo etiqueta="Proveedor" valor={articulo.proveedor} />

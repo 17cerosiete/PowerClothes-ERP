@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -15,6 +16,21 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RequireRoles } from '../auth/roles.decorator';
 import { SessionGuard } from '../auth/session.guard';
+
+/**
+ * El código madre es alfanumérico libre y cada marca decide su formato.
+ * Se guarda en mayúsculas y sin espacios para que la unicidad no dependa
+ * de cómo lo escriba el usuario.
+ */
+function normalizarCodigoMadre(valor: unknown): string | null {
+  if (typeof valor !== 'string') return null;
+  const normalizado = valor.trim().toUpperCase();
+  if (!normalizado) return null;
+  if (normalizado.length > 80) {
+    throw new BadRequestException('El código madre no puede superar 80 caracteres');
+  }
+  return normalizado;
+}
 
 @Controller('articulos')
 @UseGuards(SessionGuard)
@@ -87,25 +103,38 @@ export class ArticulosController {
     if (!q?.trim()) throw new BadRequestException('Falta el parámetro de búsqueda q');
     const texto = q.trim();
     const base = await this.prisma.articulo.findFirst({
-      where: { OR: [{ codigo: texto }, { codigoBarras: texto }], activo: true },
-      include: { grupo: true, seccion: true, color: true, tipoTalla: true, tallaValor: true, temporada: true },
-    });
-    if (!base) throw new NotFoundException('Artículo no encontrado por ese código o referencia');
-
-    const variantes = await this.prisma.articulo.findMany({
       where: {
         activo: true,
-        tipoTallaId: base.tipoTallaId,
-        nombreModelo: base.nombreModelo,
-        grupoId: base.grupoId,
-        seccionId: base.seccionId,
-        colorId: base.colorId,
-        temporadaId: base.temporadaId,
-        proveedor: base.proveedor,
-        marca: base.marca,
-        colorFabricante: base.colorFabricante,
-        referencia: base.referencia,
+        OR: [
+          { codigo: { equals: texto, mode: 'insensitive' } },
+          { codigoBarras: { equals: texto, mode: 'insensitive' } },
+          { codigoMadre: { equals: texto.toUpperCase(), mode: 'insensitive' } },
+        ],
       },
+      include: { grupo: true, seccion: true, color: true, tipoTalla: true, tallaValor: true, temporada: true },
+    });
+    if (!base) throw new NotFoundException('Artículo no encontrado por código, código de barras o código madre');
+
+    // Si el artículo tiene código madre, todas sus tallas comparten esa
+    // familia aunque difieran en otros campos. Así una compra no crea duplicados.
+    const variantesWhere = base.codigoMadre
+      ? { activo: true, codigoMadre: base.codigoMadre }
+      : {
+          activo: true,
+          tipoTallaId: base.tipoTallaId,
+          nombreModelo: base.nombreModelo,
+          grupoId: base.grupoId,
+          seccionId: base.seccionId,
+          colorId: base.colorId,
+          temporadaId: base.temporadaId,
+          proveedor: base.proveedor,
+          marca: base.marca,
+          colorFabricante: base.colorFabricante,
+          referencia: base.referencia,
+        };
+
+    const variantes = await this.prisma.articulo.findMany({
+      where: variantesWhere,
       include: { grupo: true, seccion: true, color: true, tipoTalla: true, tallaValor: true, temporada: true },
     });
 
@@ -139,6 +168,7 @@ export class ArticulosController {
         const busqueda = texto.slice(2).replace(/@@$/, '');
         where.OR = [
           { codigo: { contains: busqueda, mode: 'insensitive' } }, { codigoBarras: { contains: busqueda, mode: 'insensitive' } },
+          { codigoMadre: { contains: busqueda, mode: 'insensitive' } },
           { nombreModelo: { contains: busqueda, mode: 'insensitive' } }, { descripcion: { contains: busqueda, mode: 'insensitive' } },
           { referencia: { contains: busqueda, mode: 'insensitive' } }, { marca: { contains: busqueda, mode: 'insensitive' } },
           { proveedor: { contains: busqueda, mode: 'insensitive' } }, { notas: { contains: busqueda, mode: 'insensitive' } },
@@ -149,6 +179,7 @@ export class ArticulosController {
         // Búsqueda estándar por comienzo.
         where.OR = [
           { codigo: { startsWith: texto, mode: 'insensitive' } }, { codigoBarras: { startsWith: texto, mode: 'insensitive' } },
+          { codigoMadre: { startsWith: texto, mode: 'insensitive' } },
           { nombreModelo: { startsWith: texto, mode: 'insensitive' } }, { referencia: { startsWith: texto, mode: 'insensitive' } },
           { marca: { startsWith: texto, mode: 'insensitive' } }, { proveedor: { startsWith: texto, mode: 'insensitive' } },
         ];
@@ -196,6 +227,15 @@ export class ArticulosController {
     const stockInicial = Number(data.stockActual ?? 0);
     if (!Number.isInteger(stockInicial) || stockInicial < 0) throw new BadRequestException('El stock inicial debe ser un entero igual o mayor que cero');
     return this.prisma.$transaction(async (tx) => {
+      const codigoMadre = normalizarCodigoMadre(data.codigoMadre);
+      data.codigoMadre = codigoMadre;
+      if (codigoMadre) {
+        const duplicado = await tx.articulo.findFirst({ where: { codigoMadre }, select: { codigo: true } });
+        if (duplicado) {
+          throw new ConflictException(`El código madre ${codigoMadre} ya está asignado al artículo ${duplicado.codigo}`);
+        }
+      }
+
       // Auto-generar código de barras: 6 dígitos empezando por 6 (600001, 600002, ...)
       if (!data.codigoBarras) {
         const ultimo = await tx.articulo.findFirst({
@@ -233,17 +273,32 @@ export class ArticulosController {
   @RequireRoles('administrador', 'encargado')
   async update(@Param('id') id: string, @Body() data: Prisma.ArticuloUpdateInput) {
     if (data.stockActual !== undefined) throw new BadRequestException('El stock solo se modifica mediante movimientos');
-    return this.prisma.articulo.update({
-      where: { id },
-      data,
-      include: {
-        grupo: true,
-        seccion: true,
-        color: true,
-        tipoTalla: true,
-        tallaValor: true,
-        temporada: true,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      if (data.codigoMadre !== undefined) {
+        const codigoMadre = normalizarCodigoMadre(data.codigoMadre);
+        data.codigoMadre = codigoMadre;
+        if (codigoMadre) {
+          const duplicado = await tx.articulo.findFirst({
+            where: { codigoMadre, id: { not: id } },
+            select: { codigo: true },
+          });
+          if (duplicado) {
+            throw new ConflictException(`El código madre ${codigoMadre} ya está asignado al artículo ${duplicado.codigo}`);
+          }
+        }
+      }
+      return tx.articulo.update({
+        where: { id },
+        data,
+        include: {
+          grupo: true,
+          seccion: true,
+          color: true,
+          tipoTalla: true,
+          tallaValor: true,
+          temporada: true,
+        },
+      });
     });
   }
 

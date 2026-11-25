@@ -47,6 +47,7 @@ export interface Articulo {
   id: string;
   codigo: string;
   codigoBarras: string | null;
+  codigoMadre: string | null;
   nombreModelo: string;
   descripcion: string | null;
   referencia: string | null;

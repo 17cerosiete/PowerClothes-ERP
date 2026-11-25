@@ -20,6 +20,7 @@ interface ArticulosScreenProps {
 interface ArticuloForm {
   codigo: string;
   codigoBarras: string;
+  codigoMadre: string;
   nombreModelo: string;
   descripcion: string;
   referencia: string;
@@ -42,7 +43,7 @@ interface ArticuloForm {
 }
 
 const ARTICULO_UI_TEST: Articulo = {
-  id: 'ui-test-articulo', codigo: 'ART-0001', codigoBarras: '840000000001', nombreModelo: 'Camisa de muestra',
+  id: 'ui-test-articulo', codigo: 'ART-0001', codigoBarras: '840000000001', codigoMadre: 'CAMISA-MUESTRA', nombreModelo: 'Camisa de muestra',
   descripcion: 'Artículo de muestra para comparar la pantalla de ficha.', referencia: 'REF-0001', notas: 'Datos locales de comparación',
   precioCoste: '12.00', margenPct: '50', precioVenta: '24.00', precioRebaja: null, ivaPct: '21', stockActual: 8,
   activo: true, proveedor: 'Proveedor de muestra', fotoUrl: null, marca: 'Power Clothes', colorFabricante: 'Azul',
@@ -135,7 +136,7 @@ export const ArticulosScreen: React.FC<ArticulosScreenProps> = ({ onBack }) => {
   const filtrados = lista.filter(a => {
     if (!busqueda) return true;
     const { texto, contiene } = interpretarBusqueda(busqueda);
-    const valores = [a.codigo, a.codigoBarras, a.referencia, a.nombreModelo, a.descripcion, a.marca, a.proveedor, a.color?.nombre, a.seccion?.nombre, a.temporada?.nombre].map(v => normalizarBusqueda(v || ''));
+    const valores = [a.codigo, a.codigoBarras, a.codigoMadre, a.referencia, a.nombreModelo, a.descripcion, a.marca, a.proveedor, a.color?.nombre, a.seccion?.nombre, a.temporada?.nombre].map(v => normalizarBusqueda(v || ''));
     return valores.some(v => contiene ? v.includes(texto) : v.startsWith(texto));
   });
 
@@ -204,6 +205,7 @@ export const ArticulosScreen: React.FC<ArticulosScreenProps> = ({ onBack }) => {
   const columnas: ColumnaListado<Articulo>[] = [
     { clave: 'codigo', titulo: 'Código', valor: (a) => a.codigo, ancho: 110 },
     { clave: 'barras', titulo: 'Código barras', valor: (a) => a.codigoBarras || '', ancho: 150 },
+    { clave: 'madre', titulo: 'Código madre', valor: (a) => a.codigoMadre || '', ancho: 160 },
     { clave: 'modelo', titulo: 'Modelo', valor: (a) => a.nombreModelo, ancho: 220 },
     { clave: 'grupo', titulo: 'Grupo', valor: (a) => a.grupo?.clave || '', ancho: 100 },
     { clave: 'seccion', titulo: 'Sección', valor: (a) => a.seccion?.clave || '', ancho: 110 },
@@ -324,6 +326,7 @@ const ArticuloModal: React.FC<{ articulo: Articulo | null; catalogos: any; onCer
   const [form, setForm] = useState<ArticuloForm>({
     codigo: articulo?.codigo || '',
     codigoBarras: articulo?.codigoBarras || '',
+    codigoMadre: articulo?.codigoMadre || '',
     nombreModelo: articulo?.nombreModelo || '',
     descripcion: articulo?.descripcion || '',
     referencia: articulo?.referencia || '',
@@ -358,6 +361,7 @@ const ArticuloModal: React.FC<{ articulo: Articulo | null; catalogos: any; onCer
     const data = {
       codigo: form.codigo,
       codigoBarras: form.codigoBarras || null,
+      codigoMadre: form.codigoMadre.trim().toUpperCase() || null,
       nombreModelo: form.nombreModelo,
       descripcion: form.descripcion || null,
       referencia: form.referencia || null,
@@ -382,13 +386,13 @@ const ArticuloModal: React.FC<{ articulo: Articulo | null; catalogos: any; onCer
     try {
       const token = localStorage.getItem('token');
       const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
-      if (articulo) {
-        await fetch(`/articulos/${articulo.id}`, { method: 'PUT', headers, body: JSON.stringify(data) });
-        toast.success('Artículo actualizado');
-      } else {
-        await fetch(`/articulos`, { method: 'POST', headers, body: JSON.stringify(data) });
-        toast.success('Artículo creado');
+      const url = articulo ? `/articulos/${articulo.id}` : '/articulos';
+      const respuesta = await fetch(url, { method: articulo ? 'PUT' : 'POST', headers, body: JSON.stringify(data) });
+      if (!respuesta.ok) {
+        const error = await respuesta.json().catch(() => ({}));
+        throw new Error(error.message || 'No se pudo guardar el artículo');
       }
+      toast.success(articulo ? 'Artículo actualizado' : 'Artículo creado');
       onGuardado();
     } catch (e: any) {
       toast.error('Error: ' + e.message);
@@ -413,6 +417,11 @@ const ArticuloModal: React.FC<{ articulo: Articulo | null; catalogos: any; onCer
               <div className="form-group">
                 <label>Código Barras</label>
                 <input className="input" value={form.codigoBarras} onChange={(e) => handleChange('codigoBarras', e.target.value)} />
+              </div>
+              <div className="form-group">
+                <label>Código Madre</label>
+                <input className="input" value={form.codigoMadre} onChange={(e) => handleChange('codigoMadre', e.target.value)} placeholder="Ej. ABC123" title="Alfanumérico libre: letras y números, longitud según cada marca. No puede repetirse." />
+                <small>Libre según marca · no repetido</small>
               </div>
               <div className="form-group wide">
                 <label>Modelo *</label>
