@@ -6,10 +6,10 @@ import { DialogoCaja } from '../components/DialogoCaja';
 import { ClientePicker } from '../components/ClientePicker';
 import { toast } from '../components/ToastNotification';
 import { useVentaState } from '../hooks/useVentaState';
-import { articulos, cajaDiaria, cajas, ventas, CajaDiaria, ResumenCaja, Venta } from '../api/endpoints';
+import { articulos, cajaDiaria, cajas, ventas, reservas, CajaDiaria, Cliente, ResumenCaja, Venta } from '../api/endpoints';
 import { PanelTitulo } from '../components/common/PanelTitulo';
 import { Dialogo } from '../components/Dialogo';
-import { Banknote, CircleX, Gift, LogOut, PackageSearch, Pause, Percent, Printer, RotateCcw, Search, Ticket, Trash2, UserRound, Wallet, ZoomIn, ZoomOut } from 'lucide-react';
+import { Banknote, CalendarClock, CircleX, Gift, LogOut, PackageSearch, Pause, Percent, Printer, RotateCcw, Search, Ticket, Trash2, UserRound, Wallet, ZoomIn, ZoomOut } from 'lucide-react';
 
 const COLUMNAS_VENTA = ['U', 'CÓDIGO', 'ARTÍCULO', 'TALLA', 'PVP', '%D', 'TOTAL', 'STOCK'] as const;
 const ANCHOS_COLUMNAS_POR_DEFECTO = [64, 120, 220, 80, 90, 70, 100, 80];
@@ -60,6 +60,10 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
   const [isCobroOpen, setIsCobroOpen] = useState(false);
   const [isClienteOpen, setIsClienteOpen] = useState(false);
+  const [reservaDesdePicker, setReservaDesdePicker] = useState(false);
+  const [clienteReserva, setClienteReserva] = useState<Cliente | null>(null);
+  const [confirmarReserva, setConfirmarReserva] = useState(false);
+  const [procesandoReserva, setProcesandoReserva] = useState(false);
   const [dialogoCaja, setDialogoCaja] = useState<'abrir' | 'cerrar' | null>(null);
   const [procesandoCaja, setProcesandoCaja] = useState(false);
   const [cajaAbierta, setCajaAbierta] = useState<CajaDiaria | null>(null);
@@ -279,6 +283,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
         ivaPct,
         descuentoPct: descuentoGlobalPct,
         serieTicket,
+        esRegalo,
         lineas: lineas.map(linea => ({
           articuloId: linea.articulo.id,
           cantidad: linea.cantidad,
@@ -294,6 +299,50 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
       setCliente(null);
     } catch (e: any) {
       toast.error('Error: ' + e.message);
+    }
+  };
+
+  const crearReservasParaTicket = async (clienteSeleccionado: Cliente) => {
+    if (procesandoReserva) return;
+    const lineasReserva = lineas.filter((linea) => linea.cantidad > 0);
+    if (lineasReserva.length === 0) {
+      toast.warning('No hay artículos para reservar');
+      return;
+    }
+
+    setProcesandoReserva(true);
+    try {
+      const importePrevisto = lineasReserva.reduce((sum, linea) => sum + Math.abs(linea.subtotal), 0);
+      for (const linea of lineasReserva) {
+        const talla = linea.articulo.tallaValor?.valor;
+        const descripcion = `${linea.articulo.nombreModelo}${talla ? ` talla ${talla}` : ''}`.slice(0, 255);
+        await reservas.crear({
+          clienteId: clienteSeleccionado.id,
+          articuloId: linea.articulo.id,
+          descripcion,
+          cantidad: linea.cantidad,
+          notas: `Reserva creada desde F1${esRegalo ? ' con ticket regalo' : ''}. Importe previsto: ${formatearImporteEuro(importePrevisto)}.`,
+        });
+      }
+      toast.success(`${lineasReserva.length} reserva(s) creada(s) para ${clienteSeleccionado.nombre}`);
+    } catch (e: any) {
+      toast.error('No se pudo crear la reserva: ' + e.message);
+    } finally {
+      setProcesandoReserva(false);
+    }
+  };
+
+  const handleReservar = () => {
+    if (!lineas.some((linea) => linea.cantidad > 0)) {
+      toast.warning('Añade artículos antes de reservar');
+      return;
+    }
+    if (cliente) {
+      setClienteReserva(cliente);
+      setConfirmarReserva(true);
+    } else {
+      setReservaDesdePicker(true);
+      setIsClienteOpen(true);
     }
   };
 
@@ -397,7 +446,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isCobroOpen || isClienteOpen || dialogoCaja || confirmarSalida) return;
+      if (isCobroOpen || isClienteOpen || dialogoCaja || confirmarSalida || confirmarReserva) return;
 
       if (e.key === 'F12') {
         e.preventDefault();
@@ -460,7 +509,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isCobroOpen, isClienteOpen, dialogoCaja, confirmarSalida, lineas, selectedIndex, esRegalo, onSalir]);
+  }, [isCobroOpen, isClienteOpen, dialogoCaja, confirmarSalida, confirmarReserva, lineas, selectedIndex, esRegalo, onSalir]);
 
   const lineaSeleccionada = lineas[selectedIndex];
   const articuloGaleria = lineas.find(l => l.id === galeriaArticuloId)?.articulo;
@@ -616,6 +665,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
               <button className="pos-btn" onClick={handleDescuentoLinea}><Percent size={36} /><span>Dto. Línea</span><small className="kbd">F8</small></button>
               <button className="pos-btn" onClick={handleDescuentoGlobal}><Percent size={36} /><span>Dto. Global</span><small className="kbd">F9</small></button>
               <button className="pos-btn" onClick={() => actions.setRegalo(!esRegalo)}><Gift size={36} /><span>Ticket Regalo</span><small className="kbd">F10</small></button>
+              <button className="pos-btn" onClick={handleReservar} disabled={!lineas.some((linea) => linea.cantidad > 0)}><CalendarClock size={36} /><span>Reservar</span></button>
               <button className="pos-btn" onClick={() => setIsClienteOpen(true)}><UserRound size={36} /><span>Cliente</span><small className="kbd">Ctrl+C</small></button>
               <button className="pos-btn" onClick={() => void handlePonerEnEspera()}><Pause size={36} /><span>Espera</span></button>
               <button className="pos-btn" onClick={handleAbrirMenuTicket}><Ticket size={36} /><span>Ticket</span></button>
@@ -675,9 +725,17 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
 
       {isClienteOpen && (
         <ClientePicker
-          onSelect={(c) => { actions.setCliente(c); setIsClienteOpen(false); }}
-          onClear={() => { actions.setCliente(null); setIsClienteOpen(false); }}
-          onClose={() => setIsClienteOpen(false)}
+          onSelect={(c) => {
+            actions.setCliente(c);
+            setIsClienteOpen(false);
+            if (reservaDesdePicker) {
+              setReservaDesdePicker(false);
+              setClienteReserva(c);
+              setConfirmarReserva(true);
+            }
+          }}
+          onClear={() => { actions.setCliente(null); setIsClienteOpen(false); setReservaDesdePicker(false); }}
+          onClose={() => { setIsClienteOpen(false); setReservaDesdePicker(false); }}
         />
       )}
       {dialogoCaja && (
@@ -692,6 +750,19 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
           onConfirmar={(conteo) => void (dialogoCaja === 'abrir' ? handleAbrirCaja(conteo) : handleCerrarCaja(conteo))}
           onCancelar={() => setDialogoCaja(null)}
           onSaltar={dialogoCaja === 'abrir' ? handleSaltarApertura : undefined}
+        />
+      )}
+      {confirmarReserva && clienteReserva && (
+        <Dialogo
+          titulo="Crear reserva"
+          mensaje={`¿Guardar ${lineas.filter((linea) => linea.cantidad > 0).length} línea(s) como reserva para ${clienteReserva.nombre}? Los artículos quedarán apartados sin cobrar.`}
+          textoAceptar="Crear reserva"
+          textoCancelar="Cancelar"
+          onAceptar={() => {
+            setConfirmarReserva(false);
+            void crearReservasParaTicket(clienteReserva);
+          }}
+          onCancelar={() => { setConfirmarReserva(false); setClienteReserva(null); }}
         />
       )}
       {confirmarSalida && (

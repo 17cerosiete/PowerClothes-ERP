@@ -35,6 +35,7 @@ type CreateVentaBody = {
   ivaPct?: number;
   descuentoPct?: number;
   serieTicket?: string;
+  esRegalo?: boolean;
   lineas: LineaVentaBody[];
 };
 
@@ -295,6 +296,7 @@ export class VentasController {
           descuentoPct: new Prisma.Decimal(Number(body.descuentoPct ?? 0)),
           estado: 'pendiente',
           serieTicket: esDevolucion ? 'DEV' : body.serieTicket?.trim() || 'GENERAL',
+          esRegalo: body.esRegalo === true && !esDevolucion,
           identificadorVenta,
           version: 1,
           lineas: {

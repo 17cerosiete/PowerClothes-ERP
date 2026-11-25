@@ -106,6 +106,7 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
         ivaPct,
         descuentoPct: descuentoGlobalPct,
         serieTicket: esDevolucion ? 'DEV' : serieTicket,
+        esRegalo: esRegalo && !esDevolucion,
         lineas: lineas.map((linea) => ({
           articuloId: linea.articulo.id,
           cantidad: linea.cantidad,

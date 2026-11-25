@@ -191,7 +191,7 @@ export const articulos = {
 export const ventas = {
   listar: () => apiFetch<Venta[]>('/ventas'),
   porId: (id: string) => apiFetch<Venta>(`/ventas/${id}`),
-  crear: (data: { cajaId?: string; clienteId?: string; ivaPct?: number; descuentoPct?: number; serieTicket?: string; lineas: Array<{ articuloId: string; cantidad: number; precioVenta: number; descuentoPct?: number }> }) =>
+  crear: (data: { cajaId?: string; clienteId?: string; ivaPct?: number; descuentoPct?: number; serieTicket?: string; esRegalo?: boolean; lineas: Array<{ articuloId: string; cantidad: number; precioVenta: number; descuentoPct?: number }> }) =>
     apiFetch<Venta>('/ventas', { method: 'POST', body: JSON.stringify(data) }),
   validar: (
     id: string,
