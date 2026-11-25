@@ -214,6 +214,7 @@ model Cliente {
   telefono      String?   @db.VarChar(40)
   email         String?   @db.VarChar(120)
   descuentoPct  Decimal   @default(0) @db.Decimal(5, 2)
+  saldoVales    Decimal   @default(0) @db.Decimal(10, 2)
   observaciones String?   @db.Text
   activo        Boolean   @default(true)
   ventas        Venta[]
@@ -317,8 +318,8 @@ model Reserva {
 
 model Pago {
   id              String    @id @default(cuid())
-  clienteId       String
-  cliente         Cliente   @relation(fields: [clienteId], references: [id])
+  clienteId       String?
+  cliente         Cliente?  @relation(fields: [clienteId], references: [id])
   ventaId         String?
   venta           Venta?    @relation(fields: [ventaId], references: [id])
   importe         Decimal   @db.Decimal(10, 2)

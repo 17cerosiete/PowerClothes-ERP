@@ -25,6 +25,10 @@
   gap: 24px;
 }
 
+.cobro-card:focus {
+  outline: none;
+}
+
 .cobro-title {
   margin: 0;
   text-align: center;
@@ -98,6 +102,24 @@
   color: var(--accent-primary);
 }
 
+.method-key {
+  display: inline-block;
+  min-width: 22px;
+  margin-right: 8px;
+  padding: 2px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 2px;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.9rem;
+}
+
+.cobro-ayuda {
+  margin: -12px 0 0;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
 .cobro-details {
   background-color: var(--bg-tertiary);
   padding: 20px;
@@ -156,6 +178,22 @@
   font-size: 1.2rem;
   color: var(--text-secondary);
   font-style: italic;
+}
+
+.cobro-input#codigoVale {
+  width: 220px;
+  text-align: left;
+}
+
+.saldo-insuficiente {
+  color: var(--color-danger);
+}
+
+.cobro-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 1rem;
+  text-align: center;
 }
 
 .cobro-actions {

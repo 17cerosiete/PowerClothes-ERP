@@ -89,7 +89,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   if (authToken && (!autorizacion || autorizacion === 'Bearer null' || autorizacion === 'null')) {
     headers.set('Authorization', `Bearer ${authToken}`);
   }
-  const respuesta = await fetchNativo(destino, { ...init, headers });
+  const respuesta = await fetchNativo(destino, { cache: 'no-store', ...init, headers });
   if (respuesta.status === 401 && onSessionExpired) onSessionExpired();
   return respuesta;
 };
@@ -107,7 +107,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   } catch {}
 
   const base = await getApiBase();
-  const res = await fetchNativo(`${base}${path}`, { ...options, headers });
+  const res = await fetchNativo(`${base}${path}`, { cache: 'no-store', ...options, headers });
 
   if (res.status === 401) {
     const body = await res.json().catch(() => ({}));

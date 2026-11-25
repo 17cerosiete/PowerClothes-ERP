@@ -654,7 +654,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
           lineas={lineas}
           ivaPct={ivaPct}
           descuentoGlobalPct={descuentoGlobalPct}
-          clienteId={cliente?.id ?? null}
+          cliente={cliente}
           cajaId={cajaId}
           esRegalo={esRegalo}
           serieTicket={serieTicket}

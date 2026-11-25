@@ -1,15 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
 import './DialogoCobro.css';
+import { formatearImporteEuro } from '@powerclothes/domain';
 import { toast } from './ToastNotification';
-import { ventas, Venta } from '../api/endpoints';
+import { ventas, Venta, Cliente } from '../api/endpoints';
 import { LineaVentaLocal } from '../hooks/useVentaState';
 import { PanelTitulo } from '../components/common/PanelTitulo';
+
+type MetodoPago = 'efectivo' | 'tarjeta' | 'vale';
+
+const METODOS: Array<{ clave: MetodoPago; tecla: string; etiqueta: string }> = [
+  { clave: 'efectivo', tecla: '1', etiqueta: 'Efectivo' },
+  { clave: 'tarjeta', tecla: '2', etiqueta: 'Tarjeta' },
+  { clave: 'vale', tecla: '3', etiqueta: 'Vale' },
+];
 
 interface DialogoCobroProps {
   lineas: LineaVentaLocal[];
   ivaPct: number;
   descuentoGlobalPct: number;
-  clienteId?: string | null;
+  cliente?: Cliente | null;
   cajaId?: string | null;
   esRegalo: boolean;
   serieTicket: string;
@@ -18,11 +27,17 @@ interface DialogoCobroProps {
   onComplete: (venta: Venta) => void;
 }
 
+function esCampoEditable(objetivo: EventTarget | null): boolean {
+  const elemento = objetivo as HTMLElement | null;
+  if (!elemento) return false;
+  return elemento.tagName === 'INPUT' || elemento.tagName === 'TEXTAREA' || elemento.isContentEditable;
+}
+
 export const DialogoCobro: React.FC<DialogoCobroProps> = ({
   lineas,
   ivaPct,
   descuentoGlobalPct,
-  clienteId,
+  cliente,
   cajaId,
   esRegalo,
   serieTicket,
@@ -30,31 +45,51 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
   onClose,
   onComplete,
 }) => {
-  const [metodoPago, setMetodoPago] = useState<'METALICO' | 'TARJETA' | 'VALE'>('METALICO');
+  const [metodoPago, setMetodoPago] = useState<MetodoPago>('efectivo');
   const [entregado, setEntregado] = useState<string>(total.toFixed(2));
   const [codigoVale, setCodigoVale] = useState<string>('');
   const [isProcesando, setIsProcesando] = useState(false);
 
   const entregadoNum = parseFloat(entregado) || 0;
   const cambio = entregadoNum - total;
+  const saldoVales = cliente ? Number(cliente.saldoVales ?? 0) : 0;
+  const saldoRestante = saldoVales - total;
 
-  const entregadoRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (metodoPago === 'METALICO' && entregadoRef.current) {
-      entregadoRef.current.focus();
-      entregadoRef.current.select();
-    }
-  }, [metodoPago]);
+    cardRef.current?.focus();
+  }, []);
+
+  const cambiarMetodo = (paso: number) => {
+    setMetodoPago((actual) => {
+      const indice = METODOS.findIndex((metodo) => metodo.clave === actual);
+      const siguiente = (indice + paso + METODOS.length) % METODOS.length;
+      return METODOS[siguiente].clave;
+    });
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  };
 
   const handleConfirmar = async () => {
-    if (metodoPago === 'METALICO' && entregadoNum < total) {
+    if (isProcesando) return;
+
+    if (metodoPago === 'efectivo' && entregadoNum < total) {
       toast.error('La cantidad entregada es menor al total');
       return;
     }
-    if (metodoPago === 'VALE' && !codigoVale) {
-      toast.error('Debe introducir el código del vale');
-      return;
+    if (metodoPago === 'vale') {
+      if (!cliente) {
+        toast.error('Seleccione un cliente antes de pagar con vale (Ctrl+C)');
+        return;
+      }
+      if (!codigoVale.trim()) {
+        toast.error('Debe introducir el código del vale');
+        return;
+      }
+      if (saldoVales < total) {
+        toast.error(`Saldo de vale insuficiente. Disponible: ${formatearImporteEuro(saldoVales)}`);
+        return;
+      }
     }
     if (lineas.length === 0) {
       toast.error('No hay líneas en el ticket');
@@ -65,22 +100,27 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
     try {
       const creada = await ventas.crear({
         cajaId: cajaId ?? undefined,
-        clienteId: clienteId ?? undefined,
+        clienteId: cliente?.id ?? undefined,
         ivaPct,
         descuentoPct: descuentoGlobalPct,
         serieTicket,
-        lineas: lineas.map(linea => ({
+        lineas: lineas.map((linea) => ({
           articuloId: linea.articulo.id,
           cantidad: linea.cantidad,
           precioVenta: linea.precioVenta,
           descuentoPct: linea.descuentoPct,
         })),
       });
-      const validada = await ventas.validar(creada.id);
+      const validada = await ventas.validar(creada.id, {
+        metodoPago,
+        entregado: metodoPago === 'efectivo' ? entregadoNum : undefined,
+        codigoVale: metodoPago === 'vale' ? codigoVale.trim() : undefined,
+      });
       const numero = validada.numeroTicket ?? creada.numeroTicket ?? creada.id;
-      toast.success(`Venta completada · Ticket ${numero}`);
-      if (metodoPago === 'METALICO' && cambio > 0) {
-        toast.info(`Cambio: ${cambio.toFixed(2).replace('.', ',')} €`);
+      const etiqueta = METODOS.find((metodo) => metodo.clave === metodoPago)?.etiqueta ?? metodoPago;
+      toast.success(`Venta completada · Ticket ${numero} · ${etiqueta}`);
+      if (metodoPago === 'efectivo' && cambio > 0) {
+        toast.info(`Cambio: ${formatearImporteEuro(cambio)}`);
       }
       onComplete(validada);
       onClose();
@@ -93,12 +133,31 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isProcesando) {
+      if (isProcesando) return;
+
+      if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
+        return;
       }
-      if (e.key === 'Enter' && !isProcesando) {
-        handleConfirmar();
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        cambiarMetodo(-1);
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        cambiarMetodo(1);
+        return;
+      }
+      if (!esCampoEditable(e.target) && ['1', '2', '3'].includes(e.key)) {
+        e.preventDefault();
+        setMetodoPago(METODOS[Number(e.key) - 1].clave);
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        void handleConfirmar();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -107,7 +166,7 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
 
   return (
     <div className="cobro-overlay">
-      <div className="cobro-card">
+      <div className="cobro-card" ref={cardRef} tabIndex={-1}>
         <PanelTitulo
           titulo="Completar Pago"
           tienda="01"
@@ -136,38 +195,31 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
           )}
           <div className="summary-total">
             <span>TOTAL:</span>
-            <span className="total-amount">{total.toFixed(2)} €</span>
+            <span className="total-amount">{formatearImporteEuro(total)}</span>
           </div>
         </div>
 
         <div className="cobro-methods">
-          <button
-            className={`method-btn ${metodoPago === 'METALICO' ? 'active' : ''}`}
-            onClick={() => setMetodoPago('METALICO')}
-          >
-            💵 Metálico
-          </button>
-          <button
-            className={`method-btn ${metodoPago === 'TARJETA' ? 'active' : ''}`}
-            onClick={() => setMetodoPago('TARJETA')}
-          >
-            💳 Tarjeta
-          </button>
-          <button
-            className={`method-btn ${metodoPago === 'VALE' ? 'active' : ''}`}
-            onClick={() => setMetodoPago('VALE')}
-          >
-            🎟️ Vale
-          </button>
+          {METODOS.map((metodo) => (
+            <button
+              key={metodo.clave}
+              className={`method-btn ${metodoPago === metodo.clave ? 'active' : ''}`}
+              onClick={() => setMetodoPago(metodo.clave)}
+            >
+              <span className="method-key">{metodo.tecla}</span>
+              {metodo.etiqueta}
+            </button>
+          ))}
         </div>
+        <p className="cobro-ayuda">Pulse 1, 2 o 3. También puede cambiar con ↑ y ↓.</p>
 
         <div className="cobro-details">
-          {metodoPago === 'METALICO' && (
+          {metodoPago === 'efectivo' && (
             <>
               <div className="detail-group">
-                <label>Entregado (€):</label>
+                <label htmlFor="entregado">Entregado (€):</label>
                 <input
-                  ref={entregadoRef}
+                  id="entregado"
                   type="number"
                   step="0.01"
                   className="cobro-input"
@@ -178,30 +230,52 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
               <div className="detail-group">
                 <label>Cambio (€):</label>
                 <div className={`cambio-display ${cambio >= 0 ? 'positive' : 'negative'}`}>
-                  {cambio.toFixed(2)}
+                  {formatearImporteEuro(cambio)}
                 </div>
               </div>
             </>
           )}
 
-          {metodoPago === 'TARJETA' && (
+          {metodoPago === 'tarjeta' && (
             <div className="cobro-info-msg">
               Por favor, procese el pago en el datáfono.
             </div>
           )}
 
-          {metodoPago === 'VALE' && (
-            <div className="detail-group">
-              <label>Código del Vale:</label>
-              <input
-                autoFocus
-                type="text"
-                className="cobro-input"
-                placeholder="Escanee o escriba..."
-                value={codigoVale}
-                onChange={(e) => setCodigoVale(e.target.value)}
-              />
-            </div>
+          {metodoPago === 'vale' && (
+            <>
+              <div className="detail-group">
+                <label>Cliente:</label>
+                <strong>{cliente?.nombre ?? 'Sin cliente seleccionado'}</strong>
+              </div>
+              <div className="detail-group">
+                <label>Saldo disponible:</label>
+                <strong>{formatearImporteEuro(saldoVales)}</strong>
+              </div>
+              <div className="detail-group">
+                <label>Saldo restante:</label>
+                <strong className={saldoRestante < 0 ? 'saldo-insuficiente' : ''}>
+                  {formatearImporteEuro(saldoRestante)}
+                </strong>
+              </div>
+              <div className="detail-group">
+                <label htmlFor="codigoVale">Código del vale:</label>
+                <input
+                  id="codigoVale"
+                  type="text"
+                  className="cobro-input"
+                  placeholder="Escanee o escriba..."
+                  value={codigoVale}
+                  onChange={(e) => setCodigoVale(e.target.value)}
+                />
+              </div>
+              {!cliente && (
+                <p className="cobro-ayuda">Seleccione un cliente con Ctrl+C antes de continuar.</p>
+              )}
+              {cliente && saldoRestante < 0 && (
+                <p className="cobro-error">El saldo del cliente no cubre el total del ticket.</p>
+              )}
+            </>
           )}
         </div>
 
@@ -209,7 +283,7 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
           <button className="btn-cancel" onClick={onClose} disabled={isProcesando}>
             Cancelar (Esc)
           </button>
-          <button className="btn-confirm" onClick={handleConfirmar} disabled={isProcesando}>
+          <button className="btn-confirm" onClick={() => void handleConfirmar()} disabled={isProcesando}>
             {isProcesando ? 'Procesando...' : 'Confirmar Pago (Intro)'}
           </button>
         </div>

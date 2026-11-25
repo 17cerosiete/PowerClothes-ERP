@@ -163,12 +163,7 @@ export class CajaDiariaController {
     let totalVales = 0;
 
     for (const venta of ventas) {
-      // Hasta que el cobro registre el método, una venta sin Pago se considera efectivo.
-      const pagos = venta.pagos.length
-        ? venta.pagos
-        : [{ importe: venta.total, metodoPago: 'efectivo' }];
-
-      for (const pago of pagos) {
+      for (const pago of venta.pagos) {
         const importe = Number(pago.importe);
         const metodo = String(pago.metodoPago ?? '').toLowerCase();
         if (metodo === 'tarjeta') totalTarjeta += importe;

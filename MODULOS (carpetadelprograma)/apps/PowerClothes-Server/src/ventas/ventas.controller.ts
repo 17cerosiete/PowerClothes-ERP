@@ -47,6 +47,14 @@ type AnularVentaBody = {
   motivo?: string;
 };
 
+type MetodoPago = 'efectivo' | 'tarjeta' | 'vale';
+
+type DatosCobro = {
+  metodoPago?: MetodoPago;
+  entregado?: number;
+  codigoVale?: string;
+};
+
 @Controller('ventas')
 @UseGuards(SessionGuard)
 export class VentasController {
@@ -72,8 +80,8 @@ export class VentasController {
     let siguiente = 1;
     if (ultima?.identificadorVenta) {
       const partes = ultima.identificadorVenta.split('-');
-      if (partes.length >= 3) {
-        const num = parseInt(partes[2], 10);
+      if (partes.length >= 4) {
+        const num = parseInt(partes[partes.length - 1], 10);
         if (!isNaN(num)) siguiente = num + 1;
       }
     }
@@ -261,8 +269,8 @@ export class VentasController {
       let siguiente = 1;
       if (ultima?.identificadorVenta) {
         const partes = ultima.identificadorVenta.split('-');
-        if (partes.length >= 3) {
-          const num = parseInt(partes[2], 10);
+        if (partes.length >= 4) {
+          const num = parseInt(partes[partes.length - 1], 10);
           if (!isNaN(num)) siguiente = num + 1;
         }
       }
@@ -285,7 +293,7 @@ export class VentasController {
           identificadorVenta,
           version: 1,
           lineas: {
-            create: body.lineas.map((linea, idx) => ({
+            create: body.lineas.map((linea) => ({
               articuloId: linea.articuloId,
               cantidad: Number(linea.cantidad),
               precioVenta: new Prisma.Decimal(linea.precioVenta),
@@ -293,7 +301,6 @@ export class VentasController {
               precioPVPOriginal: new Prisma.Decimal(linea.precioVenta),
               descuentoPct: new Prisma.Decimal(linea.descuentoPct ?? 0),
               vendidoEnRebaja: false,
-              orden: idx,
             })),
           },
         },
@@ -310,13 +317,43 @@ export class VentasController {
   // ============================================
   @Put(':id/validar')
   @RequireRoles('administrador', 'encargado', 'operador')
-  async validar(@Param('id') id: string, @CurrentUser() usuario: UsuarioAutenticado, @Headers('x-pc') pc?: string) {
+  async validar(
+    @Param('id') id: string,
+    @Body() body: DatosCobro = {},
+    @CurrentUser() usuario: UsuarioAutenticado,
+    @Headers('x-pc') pc?: string,
+  ) {
     const usuarioId = usuario.id;
+    const metodo = body?.metodoPago ?? 'efectivo';
+    if (!['efectivo', 'tarjeta', 'vale'].includes(metodo)) {
+      throw new BadRequestException('Método de pago no válido. Use efectivo, tarjeta o vale');
+    }
+    const codigoVale = body?.codigoVale?.trim() ?? '';
+
     return this.prisma.$transaction(async (tx) => {
       await this.comprobarUsuario(tx, usuarioId);
       const venta = await tx.venta.findUnique({ where: { id }, include: { lineas: true } });
       if (!venta) throw new NotFoundException('Venta no encontrada');
       if (venta.estado !== 'pendiente' && venta.estado !== 'espera') throw new BadRequestException('Solo se puede validar una venta pendiente o en espera');
+
+      // El POS muestra el total con IVA y descuento global aplicado. Venta.total
+      // guarda la base sin IVA, así que el cobro se calcula igual que en el POS.
+      const base = venta.lineas.reduce(
+        (sum, linea) => sum + Number(linea.cantidad) * Number(linea.precioVenta) * (1 - Number(linea.descuentoPct ?? 0) / 100),
+        0,
+      );
+      const conDescuento = base * (1 - Number(venta.descuentoPct ?? 0) / 100);
+      const total = Number((conDescuento * (1 + Number(venta.ivaPct ?? 0) / 100)).toFixed(2));
+      if (metodo === 'efectivo' && body?.entregado !== undefined) {
+        const entregado = Number(body.entregado);
+        if (!Number.isFinite(entregado) || entregado < total) {
+          throw new BadRequestException('La cantidad entregada es menor al total de la venta');
+        }
+      }
+      if (metodo === 'vale') {
+        if (!venta.clienteId) throw new BadRequestException('Para pagar con vale debe seleccionar un cliente');
+        if (!codigoVale) throw new BadRequestException('Debe introducir el código del vale');
+      }
 
       for (const linea of venta.lineas) {
         const actualizado = await tx.articulo.updateMany({
@@ -337,13 +374,49 @@ export class VentasController {
         })),
       });
 
+      if (metodo === 'vale' && venta.clienteId) {
+        const descontado = await tx.cliente.updateMany({
+          where: {
+            id: venta.clienteId,
+            saldoVales: { gte: new Prisma.Decimal(total) },
+          },
+          data: { saldoVales: { decrement: new Prisma.Decimal(total) } },
+        });
+        if (descontado.count !== 1) {
+          const cliente = await tx.cliente.findUnique({
+            where: { id: venta.clienteId },
+            select: { saldoVales: true },
+          });
+          const disponible = Number(cliente?.saldoVales ?? 0).toFixed(2).replace('.', ',');
+          throw new BadRequestException(`Saldo de vale insuficiente. Disponible: ${disponible} €`);
+        }
+      }
+
       const numeroTicket = venta.numeroTicket ?? await this.siguienteTicket(tx, venta.serieTicket);
       const actualizada = await tx.venta.update({
         where: { id },
         data: { estado: 'validada', numeroTicket },
         include: { lineas: true },
       });
-      await this.auditar(tx, actualizada, 'VALIDAR', usuarioId, pc, { estado: venta.estado });
+
+      const concepto = metodo === 'vale'
+        ? `Vale ${codigoVale}`
+        : `Cobro en ${metodo === 'efectivo' ? 'efectivo' : 'tarjeta'}`;
+      await tx.pago.create({
+        data: {
+          clienteId: venta.clienteId,
+          ventaId: id,
+          importe: new Prisma.Decimal(total),
+          metodoPago: metodo,
+          concepto,
+        },
+      });
+
+      await this.auditar(tx, actualizada, 'VALIDAR', usuarioId, pc, {
+        estado: venta.estado,
+        metodoPago: metodo,
+        codigoVale: metodo === 'vale' ? codigoVale : undefined,
+      });
       return actualizada;
     });
   }

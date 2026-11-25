@@ -90,6 +90,7 @@ export interface Cliente {
   telefono: string | null;
   email: string | null;
   descuentoPct: string;
+  saldoVales: string;
   observaciones: string | null;
   activo: boolean;
 }
@@ -192,7 +193,13 @@ export const ventas = {
   porId: (id: string) => apiFetch<Venta>(`/ventas/${id}`),
   crear: (data: { cajaId?: string; clienteId?: string; ivaPct?: number; descuentoPct?: number; serieTicket?: string; lineas: Array<{ articuloId: string; cantidad: number; precioVenta: number; descuentoPct?: number }> }) =>
     apiFetch<Venta>('/ventas', { method: 'POST', body: JSON.stringify(data) }),
-  validar: (id: string) => apiFetch<Venta>(`/ventas/${id}/validar`, { method: 'PUT' }),
+  validar: (
+    id: string,
+    cobro?: { metodoPago: 'efectivo' | 'tarjeta' | 'vale'; entregado?: number; codigoVale?: string },
+  ) => apiFetch<Venta>(`/ventas/${id}/validar`, {
+    method: 'PUT',
+    ...(cobro ? { body: JSON.stringify(cobro) } : {}),
+  }),
   anular: (id: string) => apiFetch<Venta>(`/ventas/${id}/anular`, { method: 'PUT' }),
   abonar: (id: string) => apiFetch<Venta>(`/ventas/${id}/abonar`, { method: 'PUT' }),
   ponerEnEspera: (id: string) => apiFetch<Venta>(`/ventas/${id}/espera`, { method: 'PUT' }),

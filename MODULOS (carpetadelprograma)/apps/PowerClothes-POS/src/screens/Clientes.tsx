@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { formatearImporteEuro } from '@powerclothes/domain';
 import './Clientes.css';
 import { toast } from '../components/ToastNotification';
 import { PanelTitulo } from '../components/common/PanelTitulo';
@@ -16,6 +17,7 @@ interface Cliente {
   telefono: string | null;
   email: string | null;
   descuentoPct: string;
+  saldoVales: string;
   observaciones: string | null;
   activo: boolean;
 }
@@ -73,6 +75,7 @@ export const ClientesScreen: React.FC = () => {
     { clave: 'telefono', titulo: 'Teléfono', valor: (cliente) => cliente.telefono || '', ancho: 140 },
     { clave: 'email', titulo: 'Email', valor: (cliente) => cliente.email || '', ancho: 220 },
     { clave: 'descuento', titulo: 'Desc.', valor: (cliente) => Number(cliente.descuentoPct), render: (cliente) => Number(cliente.descuentoPct) > 0 ? `${Number(cliente.descuentoPct)}%` : '-', ancho: 90 },
+    { clave: 'saldoVales', titulo: 'Saldo vales', valor: (cliente) => Number(cliente.saldoVales), render: (cliente) => formatearImporteEuro(Number(cliente.saldoVales)), ancho: 120 },
   ];
   const columnasReservas: ColumnaListado<Reserva>[] = [
     { clave: 'descripcion', titulo: 'Descripción', valor: (reserva) => reserva.descripcion, ancho: 260 },
@@ -192,6 +195,7 @@ export const ClientesScreen: React.FC = () => {
               <p><strong>Email:</strong> {clienteDetalle.email || '-'}</p>
               <p><strong>Dirección:</strong> {clienteDetalle.direccion || '-'}</p>
               <p><strong>Descuento:</strong> {Number(clienteDetalle.descuentoPct)}%</p>
+              <p><strong>Saldo vales:</strong> {formatearImporteEuro(Number(clienteDetalle.saldoVales))}</p>
               <p><strong>Estado:</strong> {clienteDetalle.activo ? <BadgeEstado estado="Activo" color="activa" /> : <BadgeEstado estado="Inactivo" color="inactiva" />}</p>
             </div>
 
@@ -224,6 +228,7 @@ const ClienteModal: React.FC<{ cliente: Cliente | null; onCerrar: () => void; on
     telefono: cliente?.telefono || '',
     email: cliente?.email || '',
     descuentoPct: cliente?.descuentoPct || '0',
+    saldoVales: cliente?.saldoVales || '0',
     observaciones: cliente?.observaciones || '',
     activo: cliente?.activo ?? true,
   });
@@ -259,6 +264,9 @@ const ClienteModal: React.FC<{ cliente: Cliente | null; onCerrar: () => void; on
           <div className="form-row">
             <div className="form-group"><label>Email</label><input className="input" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} /></div>
             <div className="form-group"><label>Descuento %</label><input className="input" type="number" value={form.descuentoPct} onChange={(e) => set('descuentoPct', e.target.value)} /></div>
+          </div>
+          <div className="form-row">
+            <div className="form-group"><label>Saldo vales (€)</label><input className="input" type="number" step="0.01" value={form.saldoVales} onChange={(e) => set('saldoVales', e.target.value)} /></div>
           </div>
           <div className="form-row"><div className="form-group wide"><label>Dirección</label><input className="input" value={form.direccion} onChange={(e) => set('direccion', e.target.value)} /></div></div>
           <div className="form-row"><div className="form-group wide"><label>Observaciones</label><input className="input" value={form.observaciones} onChange={(e) => set('observaciones', e.target.value)} /></div></div>
