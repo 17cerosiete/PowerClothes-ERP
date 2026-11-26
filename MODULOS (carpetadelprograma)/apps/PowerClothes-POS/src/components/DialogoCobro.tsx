@@ -20,6 +20,7 @@ interface DialogoCobroProps {
   descuentoGlobalPct: number;
   cliente?: Cliente | null;
   cajaId?: string | null;
+  dependienteId?: string;
   esRegalo: boolean;
   serieTicket: string;
   total: number;
@@ -39,6 +40,7 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
   descuentoGlobalPct,
   cliente,
   cajaId,
+  dependienteId,
   esRegalo,
   serieTicket,
   total,
@@ -103,6 +105,7 @@ export const DialogoCobro: React.FC<DialogoCobroProps> = ({
       const creada = await ventas.crear({
         cajaId: cajaId ?? undefined,
         clienteId: cliente?.id ?? undefined,
+        dependienteId: dependienteId || undefined,
         ivaPct,
         descuentoPct: descuentoGlobalPct,
         serieTicket: esDevolucion ? 'DEV' : serieTicket,

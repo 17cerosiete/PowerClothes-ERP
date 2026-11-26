@@ -329,10 +329,13 @@
 
 /* Barra de entrada */
 .pos-entry-bar {
-  background-color: var(--bg-secondary);
-  border-radius: var(--radius-md);
-  padding: 12px;
-  border: 1px solid var(--border-color);
+  background-color: var(--bg-tertiary);
+  border-top: 1px solid var(--border-color);
+  padding: 10px 12px;
+  flex: 0 0 auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 7;
 }
 
 .pos-entry-form {
@@ -538,4 +541,106 @@
   background-color: rgba(0,0,0,0.2);
   color: white;
   border-color: rgba(255,255,255,0.2);
+}
+
+/* Selector de cajero: dependiente asignado a su número */
+.pos-cajero-control {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pos-cajero-control .pos-input-dark {
+  min-width: 0;
+  max-width: 220px;
+}
+
+.pos-cajero-nuevo {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  background: var(--barra-herr);
+  border: 1px solid var(--border-color);
+  color: var(--texto-inverso);
+  border-radius: 2px;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pos-cajero-nuevo:hover {
+  background: var(--azul);
+}
+
+.pos-cajero-modal-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pos-cajero-modal {
+  width: 420px;
+  max-width: calc(100% - 40px);
+  background: var(--fila);
+  color: var(--color-hex-1a1a1a);
+  border: 1px solid var(--cab-grid);
+  border-radius: 2px;
+  padding: 20px;
+}
+
+.pos-cajero-modal h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.pos-cajero-modal p {
+  margin: 0 0 16px;
+  font-size: 0.85rem;
+  color: var(--color-hex-666666);
+}
+
+.pos-cajero-modal-campos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pos-cajero-modal-campos label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.pos-cajero-modal-campos input {
+  background: var(--campo);
+  border: 1px solid var(--linea-grid);
+  border-radius: 2px;
+  padding: 10px;
+  font-size: 1rem;
+}
+
+.pos-cajero-modal footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.pos-cajero-modal footer button {
+  background: var(--barra-herr);
+  border: 1px solid var(--border-color);
+  color: var(--texto-inverso);
+  border-radius: 2px;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+.pos-cajero-modal footer button.primario {
+  background: var(--azul);
+  border-color: var(--azul);
 }

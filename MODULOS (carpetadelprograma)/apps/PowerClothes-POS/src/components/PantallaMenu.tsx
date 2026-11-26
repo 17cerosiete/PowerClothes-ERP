@@ -23,10 +23,11 @@ function crearPilaMenu(menu: Entrada[], rutaMenu: number[], indiceSeleccionado: 
   return pila;
 }
 
-export const PantallaMenu: React.FC<{ modulo: string; indiceSeleccionado?: number; menuPath?: number[]; onAbrir: (ruta: string, indice: number, menuPath: number[]) => void; onVolverInicio: () => void }> = ({ modulo, indiceSeleccionado = 0, menuPath = [], onAbrir, onVolverInicio }) => {
+export const PantallaMenu: React.FC<{ modulo: string; indiceSeleccionado?: number; menuPath?: number[]; onAbrir: (ruta: string, indice: number, menuPath: number[]) => void; onVolverInicio: () => void; conectado?: boolean }> = ({ modulo, indiceSeleccionado = 0, menuPath = [], onAbrir, onVolverInicio, conectado = true }) => {
   const actual = (spec.modulos as Modulo[]).find(m => m.clave === modulo) || spec.modulos[0] as Modulo;
   const [pila, setPila] = useState(() => crearPilaMenu(actual.menu, menuPath, indiceSeleccionado));
   const [imagenMenuFallida, setImagenMenuFallida] = useState(false);
+  const [fotoTiendaFallida, setFotoTiendaFallida] = useState(false);
   const nivelActual = pila[pila.length - 1];
   const entradas = useMemo(() => nivelActual.items, [nivelActual.items]);
 
@@ -116,9 +117,18 @@ export const PantallaMenu: React.FC<{ modulo: string; indiceSeleccionado?: numbe
           {imagenMenuFallida && <span>Imagen: {actual.imagen}</span>}
         </div>
         <aside className="pantalla-menu__panel">
-          <div className="pantalla-menu__recuadro"><span>Imagen de tienda no disponible</span></div>
-          <Logo size="menu" />
+          <div className="pantalla-menu__recuadro">
+            {fotoTiendaFallida ? (
+              <span>Foto de la tienda</span>
+            ) : (
+              <img src="/assets/tienda/foto-tienda.png" alt="Foto de la tienda" onError={() => setFotoTiendaFallida(true)} />
+            )}
+          </div>
           <time>{new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</time>
+          <small className={`pantalla-menu__conexion ${conectado ? '' : 'sin-conexion'}`}>
+            {conectado ? 'Servidor conectado' : 'Servidor sin conexión'}
+          </small>
+          <Logo size="menu" />
           <small>F: {new Date().toLocaleDateString('es-ES')} V: 0.1.0</small>
         </aside>
       </section>

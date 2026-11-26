@@ -199,14 +199,13 @@
   padding: 0;
 }
 
-/* ====== Barra de estado inferior ====== */
+/* ====== Barra de estado inferior: solo equipo ====== */
 .shell-statusbar {
   height: 28px;
   background-color: var(--bg-secondary);
   border-top: 1px solid var(--border-color);
   display: flex;
   align-items: center;
-  justify-content: space-between;
   padding: 0 16px;
   font-size: 0.8rem;
   color: var(--text-secondary);
@@ -214,62 +213,8 @@
 }
 
 .statusbar-left,
-.statusbar-center,
-.statusbar-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.statusbar-center {
-  flex: 1;
-  justify-content: center;
-}
-
-.status-separator {
-  color: var(--border-color);
-}
-
 .status-item {
   display: flex;
   align-items: center;
-}
-
-.connection-indicator {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 500;
-}
-
-.indicator-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.connection-indicator.online .indicator-dot {
-  background-color: var(--color-success);
-  box-shadow: 0 0 5px rgba(40, 167, 69, 0.5);
-}
-
-.connection-indicator.offline .indicator-dot {
-  background-color: var(--color-danger);
-  box-shadow: 0 0 5px rgba(220, 53, 69, 0.5);
-}
-
-.connection-indicator.online {
-  color: var(--color-success);
-}
-
-.connection-indicator.offline {
-  color: var(--color-danger);
-}
-
-.status-clock {
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  background-color: var(--bg-tertiary);
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
+  gap: 12px;
 }

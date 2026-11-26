@@ -49,10 +49,10 @@
   --spacing-xl: 24px;
   --spacing-2xl: 32px;
   
-  /* ====== Bordes redondeados ====== */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  /* ====== Bordes redondeados: rectángulo estricto, máximo 2 px ====== */
+  --radius-sm: 0px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
   
   /* ====== Sombras ====== */
   --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);

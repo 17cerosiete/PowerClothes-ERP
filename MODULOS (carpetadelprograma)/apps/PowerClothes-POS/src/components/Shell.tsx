@@ -50,14 +50,16 @@ export const Shell: React.FC<ShellProps> = ({ usuario, onLogout }) => {
   const current = getCurrentEntry(history);
   const activeModule = current.module as Module;
   const ruta = current.route;
-  const [currentTime, setCurrentTime] = useState(new Date());
   const [pcName, setPcName] = useState('CAJA-01');
-  const [isConnected, setIsConnected] = useState(true);
+  const [sinConexion, setSinConexion] = useState(false);
   const [dialogoSesion, setDialogoSesion] = useState(false);
   const [dialogoSalidaRuta, setDialogoSalidaRuta] = useState(false);
 
-  // Hook to keep session alive
-  useHeartbeat();
+  // El heartbeat mantiene la sesión y comprueba el servidor de verdad.
+  useHeartbeat(true, {
+    onOk: () => setSinConexion(false),
+    onError: () => setSinConexion(true),
+  });
 
   // Load PC name
   useEffect(() => {
@@ -67,25 +69,7 @@ export const Shell: React.FC<ShellProps> = ({ usuario, onLogout }) => {
     }
   }, []);
 
-  // Update clock every second
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(new Date());
-      setIsConnected(navigator.onLine);
-    }, 1000);
-
-    const handleOnline = () => setIsConnected(true);
-    const handleOffline = () => setIsConnected(false);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
+  // La conexión ya no se mira con navigator.onLine: la comprueba el heartbeat.
 
   // Module shortcuts (barra superior)
   const moduleShortcuts = useMemo(() => Object.fromEntries(
@@ -129,20 +113,19 @@ export const Shell: React.FC<ShellProps> = ({ usuario, onLogout }) => {
     }
   };
 
-  const formatDate = (date: Date) => {
-    return new Intl.DateTimeFormat('es-ES', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }).format(date);
+  const reintentarConexion = async () => {
+    try {
+      await auth.heartbeat();
+      setSinConexion(false);
+    } catch (error: any) {
+      // Un 401 significa sesión caducada; el cliente ya se encarga de ella.
+      if (error?.status === 401) setSinConexion(false);
+    }
   };
 
   const renderPantallaDirecta = () => {
     switch (ruta) {
-      case 'pos/venta': return <PuntoDeVenta cajero={usuario.nombreUsuario} rol={usuario.rol} onSalir={() => setHistory((prev) => popRoute(prev))} />;
+      case 'pos/venta': return <PuntoDeVenta onSalir={() => setHistory((prev) => popRoute(prev))} />;
       case 'pos/ventas': return <GestionVentasScreen />;
       case 'pos/cajas': return <GestionCajasScreen />;
       case 'pos/recientes': return <ArticulosVendidosRecientes />;
@@ -194,12 +177,8 @@ export const Shell: React.FC<ShellProps> = ({ usuario, onLogout }) => {
         </nav>
 
         <div className="shell-user-actions">
-          <div className="user-badge-top">
-            <span className="user-name">{usuario.nombreUsuario}</span>
-            <span className="user-role">{usuario.rol}</span>
-          </div>
           <button className="logout-btn" onClick={() => ruta ? handleEsc() : setDialogoSesion(true)} title={ruta ? 'Salir de la pantalla' : 'Cerrar sesión'}>
-            Salir 🚪
+            Salir
           </button>
         </div>
       </header>
@@ -209,6 +188,7 @@ export const Shell: React.FC<ShellProps> = ({ usuario, onLogout }) => {
           modulo={activeModule}
           indiceSeleccionado={current.selectedIndex}
           menuPath={current.menuPath}
+          conectado={!sinConexion}
           onAbrir={(nextRoute, selectedIndex, menuPath) => setHistory((prev) => pushRoute(prev, nextRoute, selectedIndex, menuPath))}
           onVolverInicio={() => activeModule === 'punto-venta' ? setDialogoSesion(true) : setHistory(createInitialHistory('punto-venta'))}
         />
@@ -216,22 +196,19 @@ export const Shell: React.FC<ShellProps> = ({ usuario, onLogout }) => {
 
       <footer className="shell-statusbar">
         <div className="statusbar-left">
-          <span className="status-item">👤 {usuario.nombreUsuario} ({usuario.rol})</span>
-          <span className="status-separator">|</span>
-          <span className="status-item">🖥️ {pcName}</span>
-        </div>
-
-        <div className="statusbar-center">
-          <div className={`connection-indicator ${isConnected ? 'online' : 'offline'}`}>
-            <span className="indicator-dot"></span>
-            <span>{isConnected ? 'Conectado al servidor' : 'Desconectado'}</span>
-          </div>
-        </div>
-
-        <div className="statusbar-right">
-          <span className="status-clock">📅 {formatDate(currentTime)}</span>
+          <span className="status-item">PC: {pcName}</span>
         </div>
       </footer>
+      {sinConexion && (
+        <Dialogo
+          titulo="Sin conexión con el servidor"
+          mensaje="No se puede contactar con el servidor. Comprueba que esté encendido."
+          textoAceptar="Reiniciar conexión"
+          textoCancelar="Salir"
+          onAceptar={() => void reintentarConexion()}
+          onCancelar={() => void handleLogout()}
+        />
+      )}
       {dialogoSesion && (
         <Dialogo
           titulo="Cerrar sesión"

@@ -6,7 +6,7 @@ import { DialogoCaja } from '../components/DialogoCaja';
 import { ClientePicker } from '../components/ClientePicker';
 import { toast } from '../components/ToastNotification';
 import { useVentaState } from '../hooks/useVentaState';
-import { articulos, cajaDiaria, cajas, ventas, reservas, CajaDiaria, Cliente, ResumenCaja, Venta } from '../api/endpoints';
+import { articulos, cajaDiaria, cajas, dependientes, ventas, reservas, CajaDiaria, Cliente, Dependiente, ResumenCaja, Venta } from '../api/endpoints';
 import { PanelTitulo } from '../components/common/PanelTitulo';
 import { Dialogo } from '../components/Dialogo';
 import { Banknote, CalendarClock, CircleX, Gift, LogOut, PackageSearch, Pause, Percent, Printer, RotateCcw, Search, Ticket, Trash2, UserRound, Wallet, ZoomIn, ZoomOut } from 'lucide-react';
@@ -38,8 +38,6 @@ function leerZoom(): number {
 }
 
 interface PuntoDeVentaProps {
-  cajero?: string;
-  rol?: string;
   onSalir?: () => void;
 }
 
@@ -50,7 +48,7 @@ interface CajaDisponible {
   activa: boolean;
 }
 
-export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', rol = '', onSalir }) => {
+export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ onSalir }) => {
   const { state, actions } = useVentaState();
   const { lineas, cajaId, cliente, ivaPct, descuentoGlobalPct, esRegalo, serieTicket, total } = state;
   const { setCliente } = actions;
@@ -72,6 +70,11 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
   const [isBuscando, setIsBuscando] = useState(false);
   const [confirmarSalida, setConfirmarSalida] = useState(false);
   const [cajasList, setCajasList] = useState<CajaDisponible[]>([]);
+  const [dependientesList, setDependientesList] = useState<Dependiente[]>([]);
+  const [dependienteId, setDependienteId] = useState<string>(() => localStorage.getItem('powerclothes.pos.dependienteId') || '');
+  const [creandoCajero, setCreandoCajero] = useState(false);
+  const [nuevoCajeroCodigo, setNuevoCajeroCodigo] = useState('');
+  const [nuevoCajeroNombre, setNuevoCajeroNombre] = useState('');
   const [galeriaArticuloId, setGaleriaArticuloId] = useState<string | null>(null);
   const [anchosColumnas, setAnchosColumnas] = useState<number[]>(leerAnchosColumnas);
   const [zoomGrid, setZoomGrid] = useState<number>(leerZoom);
@@ -135,6 +138,68 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
       })
       .catch(() => toast.warning('No se pudo cargar la lista de cajas'));
   }, []);
+
+  const seleccionarDependiente = (id: string) => {
+    setDependienteId(id);
+    localStorage.setItem('powerclothes.pos.dependienteId', id);
+  };
+
+  useEffect(() => {
+    dependientes
+      .listar()
+      .then((lista) => {
+        const activos = lista
+          .filter((d) => d.activo)
+          .sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }));
+        setDependientesList(activos);
+        const guardado = localStorage.getItem('powerclothes.pos.dependienteId') || '';
+        const elegido = activos.some((d) => d.id === guardado) ? guardado : (activos[0]?.id ?? '');
+        setDependienteId(elegido);
+        localStorage.setItem('powerclothes.pos.dependienteId', elegido);
+      })
+      .catch(() => toast.warning('No se pudo cargar la lista de cajeros'));
+  }, []);
+
+  const handleCrearCajero = async () => {
+    const codigo = nuevoCajeroCodigo.trim().padStart(2, '0');
+    const nombre = nuevoCajeroNombre.trim();
+    const numero = Number(codigo);
+    if (!/^\d{2}$/.test(codigo) || numero < 1 || numero > 13 || !nombre) {
+      toast.error('Indica un número del 01 al 13 y el nombre');
+      return;
+    }
+    if (dependientesList.some((d) => d.codigo === codigo)) {
+      toast.error('Ese número de cajero ya existe');
+      return;
+    }
+    try {
+      const creado = await dependientes.crear({ codigo, nombre, activo: true });
+      const activos = [...dependientesList, creado]
+        .filter((d) => d.activo)
+        .sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }));
+      setDependientesList(activos);
+      seleccionarDependiente(creado.id);
+      setCreandoCajero(false);
+      setNuevoCajeroCodigo('');
+      setNuevoCajeroNombre('');
+      toast.success(`Cajero ${codigo} creado`);
+    } catch (e: any) {
+      toast.error('Error: ' + e.message);
+    }
+  };
+
+  useEffect(() => {
+    if (!creandoCajero) return;
+    const cerrar = (evento: KeyboardEvent) => {
+      if (evento.key === 'Escape') {
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+        setCreandoCajero(false);
+      }
+    };
+    window.addEventListener('keydown', cerrar, true);
+    return () => window.removeEventListener('keydown', cerrar, true);
+  }, [creandoCajero]);
 
   useEffect(() => {
     if (!cajaId) return;
@@ -280,6 +345,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
       const creada = await ventas.crear({
         cajaId: cajaId ?? undefined,
         clienteId: cliente?.id ?? undefined,
+        dependienteId: dependienteId || undefined,
         ivaPct,
         descuentoPct: descuentoGlobalPct,
         serieTicket,
@@ -446,7 +512,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isCobroOpen || isClienteOpen || dialogoCaja || confirmarSalida || confirmarReserva) return;
+      if (isCobroOpen || isClienteOpen || dialogoCaja || confirmarSalida || confirmarReserva || creandoCajero) return;
 
       if (e.key === 'F12') {
         e.preventDefault();
@@ -509,7 +575,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isCobroOpen, isClienteOpen, dialogoCaja, confirmarSalida, confirmarReserva, lineas, selectedIndex, esRegalo, onSalir]);
+  }, [isCobroOpen, isClienteOpen, dialogoCaja, confirmarSalida, confirmarReserva, creandoCajero, lineas, selectedIndex, esRegalo, onSalir]);
 
   const lineaSeleccionada = lineas[selectedIndex];
   const articuloGaleria = lineas.find(l => l.id === galeriaArticuloId)?.articulo;
@@ -532,7 +598,20 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
             </div>
             <div className="pos-header-item">
               <span className="pos-label">Cajero</span>
-              <span className="pos-value">{cajero}{rol ? ` · ${rol}` : ''}</span>
+              <div className="pos-cajero-control">
+                <select
+                  className="pos-input-dark"
+                  value={dependienteId}
+                  onChange={(e) => seleccionarDependiente(e.target.value)}
+                  aria-label="Seleccionar cajero"
+                >
+                  <option value="">Sin cajero</option>
+                  {dependientesList.map((d) => (
+                    <option key={d.id} value={d.id}>{d.codigo} · {d.nombre}</option>
+                  ))}
+                </select>
+                <button type="button" className="pos-cajero-nuevo" onClick={() => setCreandoCajero(true)} title="Nuevo cajero">+</button>
+              </div>
             </div>
             <div className="pos-header-item">
               <span className="pos-label">Cliente (Ctrl+C)</span>
@@ -655,6 +734,34 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
                 )}
               </tbody>
             </table>
+
+            <div className="pos-entry-bar">
+              <form onSubmit={handleBarcodeSubmit} className="pos-entry-form">
+                <div className="pos-entry-group">
+                  <label>Cant.</label>
+                  <input
+                    ref={qtyRef}
+                    type="number"
+                    className="pos-qty-input"
+                    value={cantidadInput}
+                    onChange={(e) => setCantidadInput(e.target.value)}
+                  />
+                </div>
+                <div className="pos-entry-group">
+                  <label>F7</label>
+                  <input
+                    ref={barcodeRef}
+                    type="text"
+                    className="pos-barcode-input"
+                    placeholder={isBuscando ? 'Buscando artículo...' : 'Código de barras o referencia...'}
+                    value={barcodeInput}
+                    onChange={(e) => setBarcodeInput(e.target.value)}
+                    disabled={isBuscando}
+                  />
+                </div>
+                <button type="submit" style={{ display: 'none' }}>Add</button>
+              </form>
+            </div>
           </div>
 
           <div className="pos-actions-panel">
@@ -678,35 +785,30 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
             </div>
           </div>
         </div>
-
-        <div className="pos-entry-bar">
-          <form onSubmit={handleBarcodeSubmit} className="pos-entry-form">
-            <div className="pos-entry-group">
-              <label>F7</label>
-              <input
-                ref={barcodeRef}
-                type="text"
-                className="pos-barcode-input"
-                placeholder={isBuscando ? 'Buscando artículo...' : 'Código de barras o referencia...'}
-                value={barcodeInput}
-                onChange={(e) => setBarcodeInput(e.target.value)}
-                disabled={isBuscando}
-              />
-            </div>
-            <div className="pos-entry-group">
-              <label>Cant.</label>
-              <input
-                ref={qtyRef}
-                type="number"
-                className="pos-qty-input"
-                value={cantidadInput}
-                onChange={(e) => setCantidadInput(e.target.value)}
-              />
-            </div>
-            <button type="submit" style={{ display: 'none' }}>Add</button>
-          </form>
-        </div>
       </div>
+
+      {creandoCajero && (
+        <div className="pos-cajero-modal-fondo" data-esc-handler onMouseDown={(evento) => evento.target === evento.currentTarget && setCreandoCajero(false)}>
+          <section className="pos-cajero-modal" role="dialog" aria-modal="true" aria-label="Nuevo cajero">
+            <h2>Nuevo cajero</h2>
+            <p>Se crea como dependiente y queda asignado a su número.</p>
+            <div className="pos-cajero-modal-campos">
+              <label>
+                Número (01–13)
+                <input type="text" value={nuevoCajeroCodigo} onChange={(e) => setNuevoCajeroCodigo(e.target.value)} placeholder="10" />
+              </label>
+              <label>
+                Nombre
+                <input type="text" value={nuevoCajeroNombre} onChange={(e) => setNuevoCajeroNombre(e.target.value)} placeholder="Dependiente 10" />
+              </label>
+            </div>
+            <footer>
+              <button type="button" onClick={() => setCreandoCajero(false)}>Cancelar</button>
+              <button type="button" className="primario" onClick={() => void handleCrearCajero()}>Crear</button>
+            </footer>
+          </section>
+        </div>
+      )}
 
       {isCobroOpen && (
         <DialogoCobro
@@ -715,6 +817,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ cajero = 'Admin', ro
           descuentoGlobalPct={descuentoGlobalPct}
           cliente={cliente}
           cajaId={cajaId}
+          dependienteId={dependienteId}
           esRegalo={esRegalo}
           serieTicket={serieTicket}
           total={total}
