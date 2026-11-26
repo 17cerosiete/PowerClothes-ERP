@@ -19,6 +19,11 @@ export class CatalogoController {
     return this.catalogo.listarSubtipos();
   }
 
+  @Get('longitudes')
+  longitudes() {
+    return this.catalogo.listarLongitudes();
+  }
+
   @Post('subtipos')
   @RequireRoles('administrador', 'encargado')
   crearSubtipo(@Body() body: { seccionId: string; nombre: string; clave?: string }) {

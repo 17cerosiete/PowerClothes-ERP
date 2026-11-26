@@ -90,8 +90,8 @@ describe('catálogo por tipología', () => {
 
   it('resume básicos, no básicos y sin clasificar', () => {
     const articulos = [
-      articulo({ id: 'a1', esBasico: true, stockActual: 2 }),
-      articulo({ id: 'a2', esBasico: false, stockActual: 4 }),
+      articulo({ id: 'a1', subtipoId: 'st-basica', esBasico: true, stockActual: 2 }),
+      articulo({ id: 'a2', subtipoId: 'st-basica', esBasico: false, stockActual: 4 }),
       articulo({ id: 'a3', esBasico: null, stockActual: 1 }),
     ];
     expect(resumenGlobal(articulos)).toEqual({
@@ -101,6 +101,12 @@ describe('catálogo por tipología', () => {
       noBasicos: 1,
       sinClasificar: 1,
     });
+  });
+
+  it('cuenta como sin clasificar un artículo con esBasico pero sin subtipo', () => {
+    const resumen = resumenGlobal([articulo({ id: 'a1', esBasico: true })], subtipos);
+    expect(resumen.basicos).toBe(1);
+    expect(resumen.sinClasificar).toBe(1);
   });
 
   it('nunca sobrescribe una clasificación manual desde IA o consola', () => {

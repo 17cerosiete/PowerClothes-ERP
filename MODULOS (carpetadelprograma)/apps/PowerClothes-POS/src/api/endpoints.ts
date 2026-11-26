@@ -88,6 +88,7 @@ export interface CatalogoTemporada extends Catalogo {
   periodo: number;
   frecuencia: number;
   activo: boolean;
+  estacion?: 'VERANO' | 'INVIERNO' | null;
 }
 
 export interface Cliente {
@@ -292,6 +293,7 @@ export const catalogoTipologia = {
     return apiFetch<any>(`/catalogo/tipologia${qs ? '?' + qs : ''}`);
   },
   subtipos: () => apiFetch<any[]>('/catalogo/subtipos'),
+  longitudes: () => apiFetch<any[]>('/catalogo/longitudes'),
   crearSubtipo: (data: { seccionId: string; nombre: string; clave?: string }) =>
     apiFetch<any>('/catalogo/subtipos', { method: 'POST', body: JSON.stringify(data) }),
   actualizarSubtipo: (id: string, data: { nombre?: string; activo?: boolean }) =>

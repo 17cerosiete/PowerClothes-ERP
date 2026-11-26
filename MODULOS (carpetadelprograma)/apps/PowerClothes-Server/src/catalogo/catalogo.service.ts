@@ -140,7 +140,7 @@ export class CatalogoService {
 
     return {
       filtros: { ...filtros, tiendaId: query.tiendaId || null, incluirAgotados },
-      resumen: resumenGlobal(filtrados),
+      resumen: resumenGlobal(filtrados, subtiposBd),
       secciones: grupos,
       avisos,
       meta: { proveedorIA: this.clasificador.proveedor, umbralIA: this.umbral, limite },
@@ -152,6 +152,10 @@ export class CatalogoService {
       include: { seccion: { select: { id: true, clave: true, nombre: true } } },
       orderBy: [{ seccion: { nombre: 'asc' } }, { nombre: 'asc' }],
     });
+  }
+
+  async listarLongitudes() {
+    return this.prisma.longitud.findMany({ where: { activo: true }, orderBy: { nombre: 'asc' } });
   }
 
   async crearSubtipo(body: { seccionId: string; nombre: string; clave?: string }) {
@@ -177,22 +181,55 @@ export class CatalogoService {
   }
 
   async sinClasificar(query: { seccionId?: string; temporadaId?: string }) {
-    return this.prisma.articulo.findMany({
-      where: {
-        activo: true,
-        ...(query.seccionId ? { seccionId: query.seccionId } : {}),
-        ...(query.temporadaId ? { temporadaId: query.temporadaId } : {}),
-        clasificaciones: { none: { vigente: true, estado: 'APLICADA' } },
-      },
-      select: {
-        id: true, codigo: true, nombreModelo: true, marca: true, fotoUrl: true,
-        stockActual: true, seccionId: true, temporadaId: true,
-        seccion: { select: { nombre: true } },
-        temporada: { select: { clave: true, estacion: true } },
-      },
-      orderBy: { codigo: 'asc' },
-      take: 200,
-    });
+    const [articulos, subtipos] = await Promise.all([
+      this.prisma.articulo.findMany({
+        where: {
+          activo: true,
+          ...(query.seccionId ? { seccionId: query.seccionId } : {}),
+          ...(query.temporadaId ? { temporadaId: query.temporadaId } : {}),
+        },
+        select: {
+          id: true, codigo: true, nombreModelo: true, marca: true, fotoUrl: true,
+          stockActual: true, seccionId: true, temporadaId: true,
+          seccion: { select: { nombre: true } },
+          temporada: { select: { clave: true, estacion: true } },
+          clasificaciones: {
+            where: { vigente: true, estado: 'APLICADA' },
+            take: 1,
+            select: { subtipoId: true },
+          },
+        },
+        orderBy: { codigo: 'asc' },
+        take: 1000,
+      }),
+      this.prisma.subtipo.findMany({ where: { activo: true }, select: { id: true, seccionId: true } }),
+    ]);
+
+    const validos = new Map<string, Set<string>>();
+    for (const subtipo of subtipos) {
+      const lista = validos.get(subtipo.seccionId) ?? new Set<string>();
+      lista.add(subtipo.id);
+      validos.set(subtipo.seccionId, lista);
+    }
+
+    return articulos
+      .filter((articulo) => {
+        const subtipoId = articulo.clasificaciones[0]?.subtipoId ?? null;
+        return !subtipoId || !validos.get(articulo.seccionId)?.has(subtipoId);
+      })
+      .slice(0, 200)
+      .map((articulo) => ({
+        id: articulo.id,
+        codigo: articulo.codigo,
+        nombreModelo: articulo.nombreModelo,
+        marca: articulo.marca,
+        fotoUrl: articulo.fotoUrl,
+        stockActual: articulo.stockActual,
+        seccionId: articulo.seccionId,
+        temporadaId: articulo.temporadaId,
+        seccion: articulo.seccion,
+        temporada: articulo.temporada,
+      }));
   }
 
   async clasificar(
@@ -242,9 +279,6 @@ export class CatalogoService {
     if (filtros.seccionId) where.seccionId = filtros.seccionId;
     if (filtros.temporadaId) where.temporadaId = filtros.temporadaId;
     if (filtros.referencia) where.codigo = { contains: filtros.referencia.trim().toUpperCase(), mode: 'insensitive' };
-    if (filtros.soloSinClasificar !== false) {
-      where.clasificaciones = { none: { vigente: true, estado: 'APLICADA' } };
-    }
 
     const [articulosBd, subtiposBd] = await Promise.all([
       this.prisma.articulo.findMany({
@@ -254,9 +288,14 @@ export class CatalogoService {
           fotoUrl: true, seccionId: true,
           seccion: { select: { clave: true, nombre: true } },
           temporada: { select: { clave: true } },
+          clasificaciones: {
+            where: { vigente: true, estado: 'APLICADA' },
+            take: 1,
+            select: { subtipoId: true },
+          },
         },
         orderBy: { codigo: 'asc' },
-        take: this.lote,
+        take: this.lote * 5,
       }),
       this.prisma.subtipo.findMany({
         where: { activo: true },
@@ -264,8 +303,22 @@ export class CatalogoService {
       }),
     ]);
 
+    const validos = new Map<string, Set<string>>();
+    for (const subtipo of subtiposBd) {
+      const lista = validos.get(subtipo.seccionId) ?? new Set<string>();
+      lista.add(subtipo.id);
+      validos.set(subtipo.seccionId, lista);
+    }
+
+    const seleccionados = filtros.soloSinClasificar === false
+      ? articulosBd
+      : articulosBd.filter((articulo) => {
+        const subtipoId = articulo.clasificaciones[0]?.subtipoId ?? null;
+        return !subtipoId || !validos.get(articulo.seccionId)?.has(subtipoId);
+      });
+
     return {
-      articulos: articulosBd.map((a) => ({
+      articulos: seleccionados.slice(0, this.lote).map((a) => ({
         id: a.id,
         codigo: a.codigo,
         nombreModelo: a.nombreModelo,

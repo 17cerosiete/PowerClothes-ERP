@@ -121,16 +121,31 @@ export function filtrarArticulos(
   });
 }
 
-export function resumenGlobal(articulos: ArticuloParaCatalogo[]): ResumenCatalogo {
+export function resumenGlobal(
+  articulos: ArticuloParaCatalogo[],
+  subtipos?: SubtipoParaCatalogo[],
+): ResumenCatalogo {
   const unidades = articulos.reduce((total, a) => total + a.stockActual, 0);
   const basicos = articulos.filter((a) => a.esBasico === true).length;
   const noBasicos = articulos.filter((a) => a.esBasico === false).length;
+  const validosPorSeccion = new Map<string, Set<string>>();
+  for (const subtipo of subtipos ?? []) {
+    if (!subtipo.activo) continue;
+    const lista = validosPorSeccion.get(subtipo.seccionId) ?? new Set<string>();
+    lista.add(subtipo.id);
+    validosPorSeccion.set(subtipo.seccionId, lista);
+  }
+  const sinClasificar = articulos.filter((articulo) => {
+    if (!articulo.subtipoId) return true;
+    if (!subtipos) return false;
+    return !validosPorSeccion.get(articulo.seccionId)?.has(articulo.subtipoId);
+  }).length;
   return {
     unidades,
     referencias: articulos.length,
     basicos,
     noBasicos,
-    sinClasificar: articulos.length - basicos - noBasicos,
+    sinClasificar,
   };
 }
 

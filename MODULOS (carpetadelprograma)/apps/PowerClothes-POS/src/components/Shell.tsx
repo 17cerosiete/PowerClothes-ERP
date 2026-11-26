@@ -36,6 +36,7 @@ import { InventarioScreen } from '../screens/Inventario';
 import { ArticulosVendidosRecientes } from '../screens/ArticulosVendidosRecientes';
 import { TiendasScreen } from '../screens/Tiendas';
 import { DependientesScreen } from '../screens/Dependientes';
+import { CatalogoTipologiaScreen } from '../screens/CatalogoTipologia';
 
 interface ShellProps {
   usuario: { id: string; nombre: string; nombreUsuario: string; rol: string };
@@ -149,6 +150,7 @@ export const Shell: React.FC<ShellProps> = ({ usuario, onLogout }) => {
       case 'almacen/articulos': return <ArticulosScreen />;
       case 'almacen/compras': case 'almacen/compras/nueva': case 'almacen/compras/etiquetas': return <ComprasScreen />;
       case 'almacen/proveedores': return <ProveedoresScreen />;
+      case 'almacen/catalogo-tipologia': return <CatalogoTipologiaScreen rol={usuario.rol} />;
       case 'almacen/inventario/completo': return <InventarioScreen vistaInicial="completo" />;
       case 'almacen/inventario/entradas': return <InventarioScreen vistaInicial="entradas" />;
       case 'almacen/inventario/salidas': return <InventarioScreen vistaInicial="salidas" />;
