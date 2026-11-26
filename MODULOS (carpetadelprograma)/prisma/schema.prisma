@@ -6,6 +6,20 @@ datasource db {
   provider = "postgresql"
 }
 
+/// Estación climática asignada explícitamente a cada temporada.
+/// No se deduce de la clave: el campo se rellena con criterio confirmado.
+enum EstacionTemporada {
+  VERANO
+  INVIERNO
+}
+
+/// Origen de la clasificación de un artículo. Nunca se sobrescribe una MANUAL.
+enum OrigenClasificacion {
+  MANUAL
+  CONSOLA
+  IA
+}
+
 model Grupo {
   id        String    @id @default(cuid())
   clave     String    @unique @db.VarChar(10)
@@ -16,12 +30,13 @@ model Grupo {
 }
 
 model Seccion {
-  id        String    @id @default(cuid())
-  clave     String    @unique @db.VarChar(20)
-  nombre    String    @db.VarChar(80)
+  id        String     @id @default(cuid())
+  clave     String     @unique @db.VarChar(20)
+  nombre    String     @db.VarChar(80)
   articulos Articulo[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  subtipos  Subtipo[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
 }
 
 model Color {
@@ -63,8 +78,9 @@ model Temporada {
   nombre       String    @db.VarChar(60)
   anio         Int
   periodo      Int
-  frecuencia   Int       @default(2)
-  activo       Boolean   @default(true)
+  frecuencia   Int                @default(2)
+  estacion     EstacionTemporada?
+  activo       Boolean            @default(true)
   articulos    Articulo[]
   compras      Compra[]
   lineasCompra LineaCompra[]
@@ -114,6 +130,7 @@ model Articulo {
   lineasVenta      LineaVenta[]
   reservas         Reserva[]
   publicacionesWeb PublicacionWeb[]
+  clasificaciones  ClasificacionArticulo[]
 
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
@@ -254,6 +271,7 @@ model Usuario {
   activo         Boolean      @default(true)
   auditorias     Auditoria[] 
   sesiones       Sesion[]
+  clasificaciones  ClasificacionArticulo[]
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 }
@@ -536,4 +554,54 @@ model ElementoEtiqueta {
   orden       Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+/// Subtipo de prenda dentro de una Seccion existente (Nivel 2 del catálogo).
+model Subtipo {
+  id              String                   @id @default(cuid())
+  seccionId       String
+  seccion         Seccion                  @relation(fields: [seccionId], references: [id], onDelete: Cascade)
+  clave           String                   @db.VarChar(30)
+  nombre          String                   @db.VarChar(80)
+  activo          Boolean                  @default(true)
+  clasificaciones ClasificacionArticulo[]
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  @@unique([seccionId, clave])
+  @@index([seccionId, activo])
+}
+
+/// Segundo eje independiente para prendas como Pantalones (Largo / Corto).
+model Longitud {
+  id              String                   @id @default(cuid())
+  clave           String                   @unique @db.VarChar(20)
+  nombre          String                   @db.VarChar(80)
+  activo          Boolean                  @default(true)
+  clasificaciones ClasificacionArticulo[]
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+}
+
+/// Historial de clasificación. Solo la fila vigente alimenta los contadores.
+model ClasificacionArticulo {
+  id         String                @id @default(cuid())
+  articuloId String
+  articulo   Articulo              @relation(fields: [articuloId], references: [id], onDelete: Cascade)
+  subtipoId  String?
+  subtipo    Subtipo?              @relation(fields: [subtipoId], references: [id], onDelete: SetNull)
+  longitudId String?
+  longitud   Longitud?             @relation(fields: [longitudId], references: [id], onDelete: SetNull)
+  esBasico   Boolean?
+  origen     OrigenClasificacion
+  confianza  Decimal?              @db.Decimal(5, 2)
+  usuarioId  String?
+  usuario    Usuario?              @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  vigente    Boolean               @default(true)
+  createdAt  DateTime              @default(now())
+  updatedAt  DateTime              @updatedAt
+
+  @@index([articuloId, vigente])
+  @@index([subtipoId, vigente])
+  @@index([origen, vigente])
 }

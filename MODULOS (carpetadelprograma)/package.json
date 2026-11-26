@@ -19,7 +19,8 @@
     "test:navigation": "node apps/PowerClothes-POS/src/navigation/navigationState.test.mjs",
     "test:flow-compra-etiquetas": "node tools/test-flow-compra-etiquetas.mjs",
     "db:seed": "node prisma/seed.js",
-    "db:seed-series": "node prisma/seed-series-tallas.js"
+    "db:seed-series": "node prisma/seed-series-tallas.js",
+    "db:seed-subtipos": "node prisma/seed-subtipos.js"
   },
   "devDependencies": {
     "@prisma/client": "^7.9.1",

@@ -6,3 +6,4 @@ export * from './ventas.js';
 export * from './csv-articulos.js';
 export * from './csv-compras.js';
 export * from './exportacion.js';
+export * from './catalogo.js';
