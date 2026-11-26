@@ -10,6 +10,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { execSync } from 'child_process';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { CatalogoService } from '../catalogo/catalogo.service';
 
 type ComandoConsola =
   | 'RESUMEN_INVENTARIO'
@@ -24,7 +25,8 @@ type ComandoConsola =
   | 'RECALCULAR_STOCK'
   | 'RECALCULAR_IVA'
   | 'VACUUM'
-  | 'REINDEX';
+  | 'REINDEX'
+  | 'CLASIFICAR_SIN_CLASIFICAR';
 
 const comandos: Array<{ codigo: ComandoConsola; nombre: string; descripcion: string }> = [
   { codigo: 'RESUMEN_INVENTARIO', nombre: 'Resumen de inventario', descripcion: 'Cuenta artículos y unidades de stock.' },
@@ -40,13 +42,17 @@ const comandos: Array<{ codigo: ComandoConsola; nombre: string; descripcion: str
   { codigo: 'RECALCULAR_IVA', nombre: 'Recalcular IVA', descripcion: 'Recalcula IVA de ventas/compras según tipos vigentes.' },
   { codigo: 'VACUUM', nombre: 'VACUUM PostgreSQL', descripcion: 'Ejecuta VACUUM ANALYZE en la base de datos.' },
   { codigo: 'REINDEX', nombre: 'REINDEX PostgreSQL', descripcion: 'Ejecuta REINDEX en la base de datos.' },
+  { codigo: 'CLASIFICAR_SIN_CLASIFICAR', nombre: 'Clasificar artículos sin clasificar', descripcion: 'Propone subtipo con IA local; aplica los de alta confianza y deja el resto en revisión. Nunca pisa clasificaciones manuales.' },
 ];
 
 @Controller('consola')
 @UseGuards(SessionGuard)
 @RequireRoles('administrador', 'encargado')
 export class ConsolaController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly catalogo: CatalogoService,
+  ) {}
 
   @Get('comandos')
   listarComandos() {
@@ -62,7 +68,7 @@ export class ConsolaController {
     if (!comandos.some((comando) => comando.codigo === body.comando)) {
       throw new BadRequestException('Comando no permitido');
     }
-    const resultado = await this.ejecutarComando(body.comando);
+    const resultado = await this.ejecutarComando(body.comando, usuario.id);
     await this.prisma.auditoria.create({
       data: {
         usuarioId: usuario.id,
@@ -117,7 +123,7 @@ export class ConsolaController {
     res.download(filePath);
   }
 
-  private async ejecutarComando(comando: ComandoConsola): Promise<Record<string, unknown>> {
+  private async ejecutarComando(comando: ComandoConsola, usuarioId: string): Promise<Record<string, unknown>> {
     switch (comando) {
       case 'RESUMEN_INVENTARIO': {
         const [articulos, activos, stock] = await Promise.all([
@@ -154,6 +160,9 @@ export class ConsolaController {
       }
       case 'ESTADO_SINCRONIZACION':
         return { estado: 'pendiente', mensaje: 'El modelo multi-tienda todavía no está configurado.' };
+
+      case 'CLASIFICAR_SIN_CLASIFICAR':
+        return await this.catalogo.clasificarConIA({ soloSinClasificar: true }, usuarioId);
 
       case 'BACKUP': {
         const backupDir = path.join(process.cwd(), 'backups');

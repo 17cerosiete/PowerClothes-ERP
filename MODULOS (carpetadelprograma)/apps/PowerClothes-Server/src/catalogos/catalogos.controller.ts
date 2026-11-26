@@ -4,6 +4,7 @@ import { SessionGuard } from '../auth/session.guard';
 import { RequireRoles } from '../auth/roles.decorator';
 import {
   claveTemporada,
+  estacionTemporada,
   nombreTemporada,
   normalizarFrecuencia,
   periodoActual,
@@ -42,10 +43,11 @@ export class CatalogosController {
     const frecuencia = normalizarFrecuencia(frecuenciaRaw);
     const { anio, periodo } = periodoActual(frecuencia);
     const clave = claveTemporada(anio, frecuencia, periodo);
+    const estacion = estacionTemporada(frecuencia, periodo);
     return this.prisma.temporada.upsert({
       where: { clave },
-      update: { anio, periodo, frecuencia, activo: true },
-      create: { clave, nombre: nombreTemporada(anio, frecuencia, periodo), anio, periodo, frecuencia },
+      update: { anio, periodo, frecuencia, estacion, activo: true },
+      create: { clave, nombre: nombreTemporada(anio, frecuencia, periodo), anio, periodo, frecuencia, estacion },
     });
   }
 
@@ -63,10 +65,11 @@ export class CatalogosController {
       const generadas = [];
       for (let periodo = 1; periodo <= frecuencia; periodo += 1) {
         const clave = claveTemporada(anio, frecuencia, periodo);
+        const estacion = estacionTemporada(frecuencia, periodo);
         generadas.push(await tx.temporada.upsert({
           where: { clave },
-          update: { anio, periodo, frecuencia, activo: true },
-          create: { clave, nombre: nombreTemporada(anio, frecuencia, periodo), anio, periodo, frecuencia },
+          update: { anio, periodo, frecuencia, estacion, activo: true },
+          create: { clave, nombre: nombreTemporada(anio, frecuencia, periodo), anio, periodo, frecuencia, estacion },
         }));
       }
       return generadas;

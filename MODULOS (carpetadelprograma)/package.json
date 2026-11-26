@@ -20,7 +20,8 @@
     "test:flow-compra-etiquetas": "node tools/test-flow-compra-etiquetas.mjs",
     "db:seed": "node prisma/seed.js",
     "db:seed-series": "node prisma/seed-series-tallas.js",
-    "db:seed-subtipos": "node prisma/seed-subtipos.js"
+    "db:seed-subtipos": "node prisma/seed-subtipos.js",
+    "clasificar:articulos": "node tools/clasificar-articulos.mjs"
   },
   "devDependencies": {
     "@prisma/client": "^7.9.1",

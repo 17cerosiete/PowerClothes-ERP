@@ -32,6 +32,16 @@ export function nombreTemporada(anio: number, frecuencia: FrecuenciaTemporada, p
   return `${NOMBRES[frecuencia][periodo - 1]} ${anio}`;
 }
 
+/** Estación acordada para nuevas temporadas. Criterio único, compartido con la migración. */
+export function estacionTemporada(
+  frecuencia: FrecuenciaTemporada,
+  periodo: number,
+): 'VERANO' | 'INVIERNO' {
+  if (frecuencia === 2) return periodo === 2 ? 'VERANO' : 'INVIERNO';
+  if (frecuencia === 4) return periodo === 2 || periodo === 3 ? 'VERANO' : 'INVIERNO';
+  return periodo >= 4 && periodo <= 9 ? 'VERANO' : 'INVIERNO';
+}
+
 export function periodoActual(frecuencia: FrecuenciaTemporada, fecha = new Date()): { anio: number; periodo: number } {
   const anio = fecha.getFullYear();
   const mes = fecha.getMonth() + 1;

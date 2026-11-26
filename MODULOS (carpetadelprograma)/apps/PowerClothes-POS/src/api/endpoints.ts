@@ -284,6 +284,35 @@ export const catalogos = {
   tiposTalla: () => apiFetch<Catalogo[]>('/catalogos/tipos-talla'),
 };
 
+export const catalogoTipologia = {
+  ver: (filtros: Record<string, string | number | boolean | undefined> = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(filtros).forEach(([k, v]) => { if (v !== undefined) params.set(k, String(v)); });
+    const qs = params.toString();
+    return apiFetch<any>(`/catalogo/tipologia${qs ? '?' + qs : ''}`);
+  },
+  subtipos: () => apiFetch<any[]>('/catalogo/subtipos'),
+  crearSubtipo: (data: { seccionId: string; nombre: string; clave?: string }) =>
+    apiFetch<any>('/catalogo/subtipos', { method: 'POST', body: JSON.stringify(data) }),
+  actualizarSubtipo: (id: string, data: { nombre?: string; activo?: boolean }) =>
+    apiFetch<any>(`/catalogo/subtipos/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  sinClasificar: (filtros: { seccionId?: string; temporadaId?: string } = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(filtros).forEach(([k, v]) => { if (v) params.set(k, v); });
+    const qs = params.toString();
+    return apiFetch<any[]>(`/catalogo/sin-clasificar${qs ? '?' + qs : ''}`);
+  },
+  clasificar: (items: Array<{ articuloId: string; subtipoId?: string | null; longitudId?: string | null; esBasico?: boolean | null; origen?: 'MANUAL' | 'CONSOLA' }>) =>
+    apiFetch<any>('/catalogo/clasificar', { method: 'POST', body: JSON.stringify({ items }) }),
+  vistaPreviaIA: (filtros: Record<string, string | boolean | undefined> = {}) =>
+    apiFetch<any>('/catalogo/clasificar/ia/vista-previa', { method: 'POST', body: JSON.stringify(filtros) }),
+  clasificarIA: (filtros: Record<string, string | boolean | undefined> = {}) =>
+    apiFetch<any>('/catalogo/clasificar/ia', { method: 'POST', body: JSON.stringify(filtros) }),
+  revision: () => apiFetch<any[]>('/catalogo/revision'),
+  revisar: (id: string, data: { aceptar: boolean; subtipoId?: string | null; longitudId?: string | null; esBasico?: boolean | null }) =>
+    apiFetch<any>(`/catalogo/revision/${id}`, { method: 'POST', body: JSON.stringify(data) }),
+};
+
 export const stock = {
   resumen: () => apiFetch<any[]>('/stock/resumen'),
   movimientos: (articuloId: string) => apiFetch<any[]>(`/stock/movimientos/${articuloId}`),

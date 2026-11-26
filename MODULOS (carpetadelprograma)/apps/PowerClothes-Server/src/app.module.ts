@@ -33,10 +33,12 @@ import { DependientesModule } from './dependientes/dependientes.module';
 import { FacturacionModule } from './facturacion/facturacion.module';
 import { WebController } from './web/web.controller';
 import { EtiquetasPlantillasController } from './etiquetas/etiquetas-plantillas.controller';
+import { CatalogoController } from './catalogo/catalogo.controller';
+import { CatalogoService } from './catalogo/catalogo.service';
 
 @Module({
   imports: [ScheduleModule.forRoot(), AuthModule, TiendasModule, DependientesModule, FacturacionModule],
-  controllers: [AppController, CatalogosController, ArticulosController, StockController, ProveedoresController, ComprasController, VentasController, ClientesController, UsuariosController, CajasController, CajaDiariaController, ReservasController, PagosController, AuditoriaController, CsvController, ExportacionesController, ConsolaController, ConfiguracionController, AutomatizacionesController, AuthController, WebController, EtiquetasPlantillasController],
-  providers: [AppService, PrismaService, ComprasDocumentosService, EtiquetasService, AutomatizacionesService],
+  controllers: [AppController, CatalogosController, ArticulosController, StockController, ProveedoresController, ComprasController, VentasController, ClientesController, UsuariosController, CajasController, CajaDiariaController, ReservasController, PagosController, AuditoriaController, CsvController, ExportacionesController, ConsolaController, ConfiguracionController, AutomatizacionesController, AuthController, WebController, EtiquetasPlantillasController, CatalogoController],
+  providers: [AppService, PrismaService, ComprasDocumentosService, EtiquetasService, AutomatizacionesService, CatalogoService],
 })
 export class AppModule {}

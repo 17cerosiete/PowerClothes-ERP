@@ -20,6 +20,13 @@ enum OrigenClasificacion {
   IA
 }
 
+/// Estado de una fila de clasificación: propuesta IA pendiente, vigente o historia.
+enum EstadoClasificacion {
+  PENDIENTE
+  APLICADA
+  HISTORIAL
+}
+
 model Grupo {
   id        String    @id @default(cuid())
   clave     String    @unique @db.VarChar(10)
@@ -598,10 +605,12 @@ model ClasificacionArticulo {
   usuarioId  String?
   usuario    Usuario?              @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
   vigente    Boolean               @default(true)
+  estado     EstadoClasificacion   @default(APLICADA)
   createdAt  DateTime              @default(now())
   updatedAt  DateTime              @updatedAt
 
   @@index([articuloId, vigente])
   @@index([subtipoId, vigente])
   @@index([origen, vigente])
+  @@index([estado, vigente])
 }
