@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import './Inventario.css';
 import { toast } from '../components/ToastNotification';
 import { TablaVirtualizada, type ColumnaListado } from '../components/TablaVirtualizada';
+import { useCambiosSinGuardar } from '../hooks/useCambiosSinGuardar';
+import { articulos, type ArticuloTalla } from '../api/endpoints';
 
 interface Movimiento {
   id: string;
@@ -52,13 +54,13 @@ export const InventarioScreen: React.FC<{ vistaInicial?: VistaInventario }> = ({
     }
   };
 
-  const handleNuevoMovimiento = async (tipo: string, articuloId: string, cantidad: number, motivo: string) => {
+  const handleNuevoMovimiento = async (tipo: string, articuloId: string, articuloTallaId: string | null, cantidad: number, motivo: string) => {
     try {
       const token = localStorage.getItem('token');
       await fetch('/stock/movimientos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ articuloId, tipo, cantidad, motivo }),
+        body: JSON.stringify({ articuloId, articuloTallaId, tipo, cantidad, motivo }),
       });
       toast.success('Movimiento registrado');
       setModalMovimiento(false);
@@ -114,12 +116,15 @@ export const InventarioScreen: React.FC<{ vistaInicial?: VistaInventario }> = ({
   );
 };
 
-const MovimientoModal: React.FC<{ onCerrar: () => void; onGuardar: (tipo: string, articuloId: string, cantidad: number, motivo: string) => void }> = ({ onCerrar, onGuardar }) => {
+const MovimientoModal: React.FC<{ onCerrar: () => void; onGuardar: (tipo: string, articuloId: string, articuloTallaId: string | null, cantidad: number, motivo: string) => void }> = ({ onCerrar, onGuardar }) => {
   const [tipo, setTipo] = useState('ENTRADA');
   const [busqueda, setBusqueda] = useState('');
   const [articuloId, setArticuloId] = useState('');
+  const [tallas, setTallas] = useState<ArticuloTalla[]>([]);
+  const [articuloTallaId, setArticuloTallaId] = useState('');
   const [cantidad, setCantidad] = useState(1);
   const [motivo, setMotivo] = useState('');
+  const { solicitar, dialogo } = useCambiosSinGuardar({ tipo, busqueda, articuloId, articuloTallaId, cantidad, motivo }, onCerrar, true);
 
   const buscar = async (q: string) => {
     setBusqueda(q);
@@ -128,12 +133,19 @@ const MovimientoModal: React.FC<{ onCerrar: () => void; onGuardar: (tipo: string
       const token = localStorage.getItem('token');
       const res = await fetch(`/articulos/buscar?q=${encodeURIComponent(q)}`, { headers: { Authorization: `Bearer ${token}` } });
       const data = await res.json();
-      if (data) { setArticuloId(data.id); setBusqueda(data.nombreModelo); }
+      if (data) {
+        setArticuloId(data.id);
+        setBusqueda(data.nombreModelo);
+        const opciones = await articulos.listarTallas(data.id);
+        setTallas(opciones);
+        setArticuloTallaId(opciones[0]?.id || '');
+      }
     } catch {}
   };
 
   return (
-    <div className="modal-overlay" onClick={onCerrar}>
+    <>
+    <div className="modal-overlay" onClick={() => solicitar(onCerrar)}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '450px' }}>
         <h2 className="modal-title">Nuevo Movimiento</h2>
         <div className="modal-form">
@@ -157,6 +169,18 @@ const MovimientoModal: React.FC<{ onCerrar: () => void; onGuardar: (tipo: string
               <input className="input" placeholder="Buscar..." value={busqueda} onChange={(e) => buscar(e.target.value)} />
             </div>
           </div>
+          {tallas.length > 0 && (
+            <div className="form-row">
+              <div className="form-group wide">
+                <label>Talla</label>
+                <select className="input" value={articuloTallaId} onChange={(e) => setArticuloTallaId(e.target.value)}>
+                  {tallas.map((talla) => (
+                    <option key={talla.id} value={talla.id}>{talla.tallaValor?.valor || talla.codigo} · {talla.stockActual} uds.</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
           <div className="form-row">
             <div className="form-group wide">
               <label>Motivo</label>
@@ -165,10 +189,12 @@ const MovimientoModal: React.FC<{ onCerrar: () => void; onGuardar: (tipo: string
           </div>
         </div>
         <div className="modal-actions">
-          <button className="btn" onClick={onCerrar}>Cancelar</button>
-          <button className="btn btn-primary" onClick={() => onGuardar(tipo, articuloId, cantidad, motivo)}>Guardar</button>
+          <button className="btn" onClick={() => solicitar(onCerrar)}>Cancelar</button>
+          <button className="btn btn-primary" onClick={() => onGuardar(tipo, articuloId, articuloTallaId || null, cantidad, motivo)}>Guardar</button>
         </div>
       </div>
     </div>
+    {dialogo}
+    </>
   );
 };

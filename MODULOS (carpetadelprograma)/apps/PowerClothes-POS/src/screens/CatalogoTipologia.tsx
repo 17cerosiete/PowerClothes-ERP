@@ -3,6 +3,7 @@ import './Galeria.css';
 import './CatalogoTipologia.css';
 import { toast } from '../components/ToastNotification';
 import { catalogos, catalogoTipologia, type Catalogo, type CatalogoTemporada } from '../api/endpoints';
+import { useCambiosSinGuardar } from '../hooks/useCambiosSinGuardar';
 
 type Estacion = 'VERANO' | 'INVIERNO';
 type Vista = 'catalogo' | 'sin-clasificar' | 'revision';
@@ -97,6 +98,31 @@ export const CatalogoTipologiaScreen: React.FC<{ rol: string }> = ({ rol }) => {
   const [correccion, setCorreccion] = useState<FormaCorreccion | null>(null);
   const [previewIA, setPreviewIA] = useState<any>(null);
   const [cargando, setCargando] = useState(false);
+
+  const cerrarModalesEdicion = () => {
+    setFicha(null);
+    setFormaSubtipo(null);
+    setCorreccion(null);
+  };
+  const valorEdicion = ficha
+    ? {tipo: 'ficha', ...ficha}
+    : formaSubtipo
+      ? {tipo: 'subtipo', ...formaSubtipo}
+      : correccion
+        ? {tipo: 'correccion', ...correccion}
+        : null;
+  const claveEdicion = ficha
+    ? `ficha:${ficha.articulo.id}`
+    : formaSubtipo
+      ? `subtipo:${formaSubtipo.id || 'nuevo'}`
+      : correccion
+        ? `correccion:${correccion.id}`
+        : '';
+  const { solicitar, dialogo, reiniciar } = useCambiosSinGuardar(valorEdicion, cerrarModalesEdicion, Boolean(claveEdicion));
+
+  useEffect(() => {
+    if (claveEdicion) reiniciar(valorEdicion);
+  }, [claveEdicion, reiniciar]);
 
   const cambiar = <K extends keyof Filtros>(clave: K, valor: Filtros[K]) => {
     setFiltros((prev) => ({ ...prev, [clave]: valor, ...(clave === 'estacion' ? { temporadaId: '' } : {}) }));
@@ -534,7 +560,7 @@ export const CatalogoTipologiaScreen: React.FC<{ rol: string }> = ({ rol }) => {
       )}
 
       {ficha && (
-        <div className="catalogo-modal-overlay" onClick={() => setFicha(null)}>
+        <div className="catalogo-modal-overlay" onClick={() => solicitar(cerrarModalesEdicion)}>
           <div className="catalogo-modal" onClick={(event) => event.stopPropagation()}>
             <h3>Clasificar {ficha.articulo.codigo}</h3>
             <p className="catalogo-seccion-meta">{ficha.articulo.nombreModelo}</p>
@@ -566,7 +592,7 @@ export const CatalogoTipologiaScreen: React.FC<{ rol: string }> = ({ rol }) => {
               </select>
             </label>
             <div className="catalogo-acciones">
-              <button className="btn" onClick={() => setFicha(null)}>Cancelar</button>
+              <button className="btn" onClick={() => solicitar(cerrarModalesEdicion)}>Cancelar</button>
               <button className="btn" onClick={() => void guardarFicha()}>Guardar</button>
             </div>
           </div>
@@ -574,7 +600,7 @@ export const CatalogoTipologiaScreen: React.FC<{ rol: string }> = ({ rol }) => {
       )}
 
       {formaSubtipo && (
-        <div className="catalogo-modal-overlay" onClick={() => setFormaSubtipo(null)}>
+        <div className="catalogo-modal-overlay" onClick={() => solicitar(cerrarModalesEdicion)}>
           <div className="catalogo-modal" onClick={(event) => event.stopPropagation()}>
             <h3>{formaSubtipo.id ? 'Editar subtipo' : 'Nuevo subtipo'}</h3>
             <label className="catalogo-campo">Sección
@@ -591,7 +617,7 @@ export const CatalogoTipologiaScreen: React.FC<{ rol: string }> = ({ rol }) => {
               </label>
             )}
             <div className="catalogo-acciones">
-              <button className="btn" onClick={() => setFormaSubtipo(null)}>Cancelar</button>
+              <button className="btn" onClick={() => solicitar(cerrarModalesEdicion)}>Cancelar</button>
               <button className="btn" onClick={() => void guardarSubtipo()}>Guardar</button>
             </div>
           </div>
@@ -599,7 +625,7 @@ export const CatalogoTipologiaScreen: React.FC<{ rol: string }> = ({ rol }) => {
       )}
 
       {correccion && (
-        <div className="catalogo-modal-overlay" onClick={() => setCorreccion(null)}>
+        <div className="catalogo-modal-overlay" onClick={() => solicitar(cerrarModalesEdicion)}>
           <div className="catalogo-modal" onClick={(event) => event.stopPropagation()}>
             <h3>Corregir propuesta IA</h3>
             <label className="catalogo-campo">Subtipo
@@ -622,7 +648,7 @@ export const CatalogoTipologiaScreen: React.FC<{ rol: string }> = ({ rol }) => {
               </select>
             </label>
             <div className="catalogo-acciones">
-              <button className="btn" onClick={() => setCorreccion(null)}>Cancelar</button>
+              <button className="btn" onClick={() => solicitar(cerrarModalesEdicion)}>Cancelar</button>
               <button className="btn" onClick={() => void revisarPropuesta(correccion.id, true, correccion)}>Guardar y aceptar</button>
             </div>
           </div>
@@ -647,6 +673,7 @@ export const CatalogoTipologiaScreen: React.FC<{ rol: string }> = ({ rol }) => {
           </div>
         </div>
       )}
+      {dialogo}
     </div>
   );
 };

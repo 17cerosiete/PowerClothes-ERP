@@ -9,6 +9,7 @@ import { useVentaState } from '../hooks/useVentaState';
 import { articulos, cajaDiaria, cajas, dependientes, ventas, reservas, CajaDiaria, Cliente, Dependiente, ResumenCaja, Venta } from '../api/endpoints';
 import { PanelTitulo } from '../components/common/PanelTitulo';
 import { Dialogo } from '../components/Dialogo';
+import { useCambiosSinGuardar } from '../hooks/useCambiosSinGuardar';
 import { Banknote, CalendarClock, CircleX, Gift, LogOut, PackageSearch, Pause, Percent, Printer, RotateCcw, Search, Ticket, Trash2, UserRound, Wallet, ZoomIn, ZoomOut } from 'lucide-react';
 
 const COLUMNAS_VENTA = ['U', 'CÓDIGO', 'ARTÍCULO', 'TALLA', 'PVP', '%D', 'TOTAL', 'STOCK'] as const;
@@ -75,6 +76,16 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ onSalir }) => {
   const [creandoCajero, setCreandoCajero] = useState(false);
   const [nuevoCajeroCodigo, setNuevoCajeroCodigo] = useState('');
   const [nuevoCajeroNombre, setNuevoCajeroNombre] = useState('');
+  const cerrarCajero = () => {
+    setCreandoCajero(false);
+    setNuevoCajeroCodigo('');
+    setNuevoCajeroNombre('');
+  };
+  const { solicitar, dialogo, reiniciar } = useCambiosSinGuardar(
+    { nuevoCajeroCodigo, nuevoCajeroNombre },
+    cerrarCajero,
+    creandoCajero,
+  );
   const [galeriaArticuloId, setGaleriaArticuloId] = useState<string | null>(null);
   const [anchosColumnas, setAnchosColumnas] = useState<number[]>(leerAnchosColumnas);
   const [zoomGrid, setZoomGrid] = useState<number>(leerZoom);
@@ -187,19 +198,6 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ onSalir }) => {
       toast.error('Error: ' + e.message);
     }
   };
-
-  useEffect(() => {
-    if (!creandoCajero) return;
-    const cerrar = (evento: KeyboardEvent) => {
-      if (evento.key === 'Escape') {
-        evento.preventDefault();
-        evento.stopImmediatePropagation();
-        setCreandoCajero(false);
-      }
-    };
-    window.addEventListener('keydown', cerrar, true);
-    return () => window.removeEventListener('keydown', cerrar, true);
-  }, [creandoCajero]);
 
   useEffect(() => {
     if (!cajaId) return;
@@ -352,6 +350,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ onSalir }) => {
         esRegalo,
         lineas: lineas.map(linea => ({
           articuloId: linea.articulo.id,
+          articuloTallaId: linea.articulo.tallas?.find((variante) => variante.tallaValor?.valor === linea.articulo.tallaValor?.valor)?.id ?? null,
           cantidad: linea.cantidad,
           precioVenta: linea.precioVenta,
           descuentoPct: linea.descuentoPct,
@@ -610,7 +609,17 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ onSalir }) => {
                     <option key={d.id} value={d.id}>{d.codigo} · {d.nombre}</option>
                   ))}
                 </select>
-                <button type="button" className="pos-cajero-nuevo" onClick={() => setCreandoCajero(true)} title="Nuevo cajero">+</button>
+                <button
+                  type="button"
+                  className="pos-cajero-nuevo"
+                  onClick={() => {
+                    setNuevoCajeroCodigo('');
+                    setNuevoCajeroNombre('');
+                    reiniciar({ nuevoCajeroCodigo: '', nuevoCajeroNombre: '' });
+                    setCreandoCajero(true);
+                  }}
+                  title="Nuevo cajero"
+                >+</button>
               </div>
             </div>
             <div className="pos-header-item">
@@ -788,7 +797,7 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ onSalir }) => {
       </div>
 
       {creandoCajero && (
-        <div className="pos-cajero-modal-fondo" data-esc-handler onMouseDown={(evento) => evento.target === evento.currentTarget && setCreandoCajero(false)}>
+        <div className="pos-cajero-modal-fondo" data-esc-handler onMouseDown={(evento) => evento.target === evento.currentTarget && solicitar(cerrarCajero)}>
           <section className="pos-cajero-modal" role="dialog" aria-modal="true" aria-label="Nuevo cajero">
             <h2>Nuevo cajero</h2>
             <p>Se crea como dependiente y queda asignado a su número.</p>
@@ -803,12 +812,13 @@ export const PuntoDeVenta: React.FC<PuntoDeVentaProps> = ({ onSalir }) => {
               </label>
             </div>
             <footer>
-              <button type="button" onClick={() => setCreandoCajero(false)}>Cancelar</button>
+              <button type="button" onClick={() => solicitar(cerrarCajero)}>Cancelar</button>
               <button type="button" className="primario" onClick={() => void handleCrearCajero()}>Crear</button>
             </footer>
           </section>
         </div>
       )}
+      {dialogo}
 
       {isCobroOpen && (
         <DialogoCobro

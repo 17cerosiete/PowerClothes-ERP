@@ -6,17 +6,23 @@ import { PanelTitulo } from '../components/common/PanelTitulo';
 import { BtnIcon } from '../components/common/BtnIcon';
 import { MensajeVacio } from '../components/common/MensajeVacio';
 import { BadgeEstado } from '../components/common/BadgeEstado';
+import { Dialogo } from '../components/Dialogo';
 import { TablaVirtualizada, type ColumnaListado } from '../components/TablaVirtualizada';
+import { useCambiosSinGuardar } from '../hooks/useCambiosSinGuardar';
 
 export const DependientesScreen: React.FC = () => {
   const [lista, setLista] = useState<Dependiente[]>([]);
   const [cargando, setCargando] = useState(true);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [editando, setEditando] = useState<Dependiente | null>(null);
+  const [borrando, setBorrando] = useState<Dependiente | null>(null);
   const [busqueda, setBusqueda] = useState('');
+  const [form, setForm] = useState({
+    codigo: '',
+    nombre: '',
+    activo: true,
+  });
   const busquedaRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => { cargar(); }, []);
 
   const cargar = async () => {
     setCargando(true);
@@ -28,6 +34,22 @@ export const DependientesScreen: React.FC = () => {
       setCargando(false);
     }
   };
+
+  useEffect(() => { void cargar(); }, []);
+
+  const cerrarModal = () => { setModalAbierto(false); setEditando(null); };
+  const { solicitar, dialogo, reiniciar } = useCambiosSinGuardar(form, cerrarModal, modalAbierto);
+
+  useEffect(() => {
+    if (!modalAbierto) return;
+    const inicial = {
+      codigo: editando?.codigo || '',
+      nombre: editando?.nombre || '',
+      activo: editando?.activo ?? true,
+    };
+    setForm(inicial);
+    reiniciar(inicial);
+  }, [editando, modalAbierto, reiniciar]);
 
   const filtrados = lista.filter(d =>
     !busqueda ||
@@ -51,14 +73,15 @@ export const DependientesScreen: React.FC = () => {
       });
       toast.success('Dependiente creado');
       setModalAbierto(false);
-      cargar();
+      setEditando(null);
+      void cargar();
     } catch (e: any) {
       toast.error('Error: ' + e.message);
     }
   };
 
   const handleActualizar = async () => {
-    if (!editando?.id || !form.nombre) { toast.error('Código y nombre son obligatorios'); return; }
+    if (!editando?.id || !form.nombre) { toast.error('Nombre obligatorio'); return; }
     try {
       await dependientes.actualizar(editando.id, {
         nombre: form.nombre,
@@ -67,17 +90,28 @@ export const DependientesScreen: React.FC = () => {
       toast.success('Dependiente actualizado');
       setModalAbierto(false);
       setEditando(null);
-      cargar();
+      void cargar();
     } catch (e: any) {
       toast.error('Error: ' + e.message);
     }
   };
 
-  const [form, setForm] = useState({
-    codigo: editando?.codigo || '',
-    nombre: editando?.nombre || '',
-    activo: editando?.activo ?? true,
-  });
+  const handleGuardar = () => {
+    if (editando) void handleActualizar();
+    else void handleCrear();
+  };
+
+  const confirmarBaja = async () => {
+    if (!borrando) return;
+    try {
+      await dependientes.actualizar(borrando.id, { activo: false });
+      toast.success('Dependiente dado de baja');
+      setBorrando(null);
+      void cargar();
+    } catch (e: any) {
+      toast.error('Error: ' + e.message);
+    }
+  };
 
   const set = (campo: string, valor: string) => setForm(p => ({ ...p, [campo]: valor }));
 
@@ -87,8 +121,8 @@ export const DependientesScreen: React.FC = () => {
 
       <div className="dependientes-toolbar">
         <input ref={busquedaRef} type="text" className="input" placeholder="Buscar por código o nombre..." value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
-        <BtnIcon icon="➕" label="Nuevo Dependiente" variant="primary" onClick={() => { setEditando(null); setModalAbierto(true); }} />
-        <BtnIcon icon="🔄" label="Actualizar" variant="ghost" onClick={cargar} />
+        <BtnIcon icon="+" label="Nuevo Dependiente" variant="primary" onClick={() => { setEditando(null); setModalAbierto(true); }} />
+        <BtnIcon icon="R" label="Actualizar" variant="ghost" onClick={() => void cargar()} />
       </div>
 
       <div className="dependientes-grid-container">
@@ -104,6 +138,7 @@ export const DependientesScreen: React.FC = () => {
             storageKey="listado-dependientes"
             onAbrir={(dependiente) => { setEditando(dependiente); setModalAbierto(true); }}
             onAnadir={() => { setEditando(null); setModalAbierto(true); }}
+            onBorrar={(dependiente) => setBorrando(dependiente)}
             onBuscar={() => busquedaRef.current?.focus()}
             onTodas={() => { void cargar(); }}
           />
@@ -111,8 +146,8 @@ export const DependientesScreen: React.FC = () => {
       </div>
 
       {modalAbierto && (
-        <div className="modal-overlay" onClick={() => setModalAbierto(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '500px' }}>
+        <div className="modal-overlay" onClick={() => solicitar(cerrarModal)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h2 className="modal-title">{editando ? 'Editar Dependiente' : 'Nuevo Dependiente'}</h2>
             <div className="modal-form">
               <div className="form-row">
@@ -127,12 +162,24 @@ export const DependientesScreen: React.FC = () => {
               </div>
             </div>
             <div className="modal-actions">
-              <button className="btn" onClick={() => setModalAbierto(false)}>Cancelar</button>
-              <button className="btn btn-primary" onClick={handleCrear}>Guardar</button>
+              <button className="btn" onClick={() => solicitar(cerrarModal)}>Cancelar</button>
+              <button className="btn btn-primary" onClick={handleGuardar}>Guardar</button>
             </div>
           </div>
         </div>
       )}
+
+      {borrando && (
+        <Dialogo
+          titulo="Dar de baja dependiente"
+          mensaje={`¿Dar de baja a ${borrando.nombre}? Seguirá en la BD pero no saldrá como cajero activo.`}
+          textoAceptar="Dar de baja"
+          textoCancelar="Cancelar"
+          onAceptar={() => void confirmarBaja()}
+          onCancelar={() => setBorrando(null)}
+        />
+      )}
+      {dialogo}
     </div>
   );
 };

@@ -200,3 +200,38 @@
   background-color: var(--bg-tertiary);
   border-top: 1px solid var(--border-color);
 }
+
+.tallas-bloque {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+}
+
+.tallas-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.tallas-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.tallas-tabla th,
+.tallas-tabla td {
+  padding: 4px 6px;
+  border: 1px solid var(--border-color);
+  text-align: left;
+}
+
+.tallas-tabla th {
+  background-color: var(--bg-tertiary);
+}
+
+.tallas-tabla input {
+  width: 100%;
+}

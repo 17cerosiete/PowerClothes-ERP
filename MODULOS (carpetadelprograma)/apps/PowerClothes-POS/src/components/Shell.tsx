@@ -37,6 +37,7 @@ import { ArticulosVendidosRecientes } from '../screens/ArticulosVendidosReciente
 import { TiendasScreen } from '../screens/Tiendas';
 import { DependientesScreen } from '../screens/Dependientes';
 import { CatalogoTipologiaScreen } from '../screens/CatalogoTipologia';
+import { MaestrosScreen } from '../screens/MaestrosScreen';
 
 interface ShellProps {
   usuario: { id: string; nombre: string; nombreUsuario: string; rol: string };
@@ -152,6 +153,14 @@ export const Shell: React.FC<ShellProps> = ({ usuario, onLogout }) => {
       case 'parametros/iva': return <ConfiguracionScreen vistaInicial="iva" />;
       case 'parametros/usuarios': return <ConfiguracionScreen vistaInicial="usuarios" />;
       case 'parametros/empresa': return <ConfiguracionScreen vistaInicial="empresa" />;
+      case 'parametros/catalogos/grupos': return <MaestrosScreen entidad="grupos" />;
+      case 'parametros/catalogos/secciones': return <MaestrosScreen entidad="secciones" />;
+      case 'parametros/catalogos/colores': return <MaestrosScreen entidad="colores" />;
+      case 'parametros/catalogos/temporadas': return <MaestrosScreen entidad="temporadas" />;
+      case 'parametros/catalogos/codigos': return <MaestrosScreen entidad="codigos-rapidos" />;
+      case 'parametros/series': return <MaestrosScreen entidad="tipos-talla" />;
+      case 'parametros/series/valores': return <MaestrosScreen entidad="valores-talla" />;
+      case 'parametros/series/etiquetas': return <MaestrosScreen entidad="series-talla-valores" />;
       default: return <ConfiguracionScreen vistaInicial="iva" />;
     }
   };

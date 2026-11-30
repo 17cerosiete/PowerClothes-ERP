@@ -6,6 +6,7 @@ import { TablaVirtualizada, type ColumnaListado } from '../components/TablaVirtu
 import { ConteoDenominaciones } from '../components/ConteoDenominaciones';
 import { DialogoCaja } from '../components/DialogoCaja';
 import { cajaDiaria, cajas as cajasApi, CajaDiaria, ResumenCaja } from '../api/endpoints';
+import { useCambiosSinGuardar } from '../hooks/useCambiosSinGuardar';
 
 interface Caja {
   id: string;
@@ -26,6 +27,12 @@ export const GestionCajasScreen: React.FC = () => {
   const [conteoCierre, setConteoCierre] = useState(() => crearConteoDenominaciones());
   const [ultimoCierre, setUltimoCierre] = useState<CajaDiaria | null>(null);
   const [procesando, setProcesando] = useState(false);
+  const cerrarModalApertura = () => setModalAbrir(false);
+  const { solicitar, dialogo, reiniciar } = useCambiosSinGuardar(
+    { cajaSeleccionada, conteoApertura },
+    cerrarModalApertura,
+    modalAbrir,
+  );
 
   useEffect(() => { void cargar(); }, []);
 
@@ -54,8 +61,11 @@ export const GestionCajasScreen: React.FC = () => {
   }, [modalAbrir, cajaSeleccionada]);
 
   const abrirModalApertura = () => {
-    setConteoApertura(crearConteoDenominaciones());
-    setCajaSeleccionada(cajas.find((c) => c.activa)?.id ?? '');
+    const conteo = crearConteoDenominaciones();
+    const caja = cajas.find((c) => c.activa)?.id ?? '';
+    setConteoApertura(conteo);
+    setCajaSeleccionada(caja);
+    reiniciar({ cajaSeleccionada: caja, conteoApertura: conteo });
     setModalAbrir(true);
   };
 
@@ -144,7 +154,7 @@ export const GestionCajasScreen: React.FC = () => {
       </div>
 
       {modalAbrir && (
-        <div className="modal-overlay" onClick={() => setModalAbrir(false)}>
+        <div className="modal-overlay" onClick={() => solicitar(cerrarModalApertura)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '820px' }}>
             <h2 className="modal-title">Abrir Caja</h2>
             <div className="modal-form">
@@ -174,7 +184,7 @@ export const GestionCajasScreen: React.FC = () => {
               <ConteoDenominaciones valor={conteoApertura} onChange={setConteoApertura} deshabilitado={procesando} />
             </div>
             <div className="modal-actions">
-              <button className="btn" onClick={() => setModalAbrir(false)}>Cancelar</button>
+              <button className="btn" onClick={() => solicitar(cerrarModalApertura)}>Cancelar</button>
               <button className="btn btn-primary" onClick={() => void handleAbrirCaja()} disabled={procesando}>Abrir Caja</button>
             </div>
           </div>
@@ -193,6 +203,7 @@ export const GestionCajasScreen: React.FC = () => {
           onCancelar={() => setDialogoCerrar(null)}
         />
       )}
+      {dialogo}
     </div>
   );
 };

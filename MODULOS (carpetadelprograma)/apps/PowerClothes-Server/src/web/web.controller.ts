@@ -34,7 +34,7 @@ export class WebController {
     const db: any = this.prisma;
     return Promise.all(articulos.map(a => db.publicacionWeb.upsert({
       where: { articuloId_webId: { articuloId: a.id, webId: body.webId } },
-      create: { articuloId: a.id, webId: body.webId, seccionWebId: body.seccionWebId || null, estado: body.estado || 'borrador', titulo: a.nombreModelo, descripcion: a.descripcion, precio: a.precioRebaja || a.precioVenta, atributos: { marca: a.marca, color: a.color.nombre, seccion: a.seccion.nombre, grupo: a.grupo.nombre, temporada: a.temporada.nombre, talla: a.tallaValor.valor }, fotos: a.codigoBarras ? [`${a.codigoBarras}.JPG`] : [] },
+      create: { articuloId: a.id, webId: body.webId, seccionWebId: body.seccionWebId || null, estado: body.estado || 'borrador', titulo: a.nombreModelo, descripcion: a.descripcion, precio: a.precioRebaja || a.precioVenta, atributos: { marca: a.marca, color: a.color.nombre, seccion: a.seccion.nombre, grupo: a.grupo.nombre, temporada: a.temporada.nombre, talla: a.tallaValor?.valor ?? '' }, fotos: a.codigoBarras ? [`${a.codigoBarras}.JPG`] : [] },
       update: { seccionWebId: body.seccionWebId || null, estado: body.estado || 'borrador', titulo: a.nombreModelo, descripcion: a.descripcion, precio: a.precioRebaja || a.precioVenta, fecha: new Date() },
     })));
   }

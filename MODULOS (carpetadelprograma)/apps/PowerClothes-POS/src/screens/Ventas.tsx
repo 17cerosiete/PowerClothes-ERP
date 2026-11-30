@@ -12,12 +12,13 @@ export const VentasScreen: React.FC = () => {
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
 
-  useEffect(() => { cargar(); }, []);
+  useEffect(() => { void cargar(); }, [busqueda]);
 
   const cargar = async () => {
     setCargando(true);
     try {
-      const data = await ventas.listar();
+      // @@texto@@ se busca en el servidor, en todos los campos de la venta.
+      const data = busqueda.trim() ? await ventas.filtrar({ q: busqueda }) : await ventas.listar();
       setLista(data);
     } catch (e: any) {
       toast.error('Error: ' + e.message);
@@ -28,12 +29,6 @@ export const VentasScreen: React.FC = () => {
 
   const filtradas = lista.filter(v => {
     if (filtro !== 'todas' && v.estado !== filtro) return false;
-    if (busqueda) {
-      const q = busqueda.toLowerCase();
-      const matchTicket = (v.numeroTicket || '').toLowerCase().includes(q);
-      const matchId = v.id.toLowerCase().includes(q);
-      if (!matchTicket && !matchId) return false;
-    }
     if (fechaDesde && new Date(v.createdAt) < new Date(fechaDesde)) return false;
     if (fechaHasta && new Date(v.createdAt) > new Date(fechaHasta + 'T23:59:59')) return false;
     return true;
@@ -112,10 +107,10 @@ export const VentasScreen: React.FC = () => {
           <button className={`filtro-btn ${filtro === 'validada' ? 'active' : ''}`} onClick={() => setFiltro('validada')}>Validadas</button>
           <button className={`filtro-btn ${filtro === 'anulada' ? 'active' : ''}`} onClick={() => setFiltro('anulada')}>Anuladas</button>
         </div>
-        <input type="text" className="input" placeholder="Buscar por ticket o ID..." value={busqueda} onChange={(e) => setBusqueda(e.target.value)} style={{ width: '200px' }} />
+        <input type="text" className="input" placeholder="Buscar (@@texto@@ en cualquier campo)" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} style={{ width: '280px' }} aria-label="Buscar ventas" />
         <input type="date" className="input" value={fechaDesde} onChange={(e) => setFechaDesde(e.target.value)} />
         <input type="date" className="input" value={fechaHasta} onChange={(e) => setFechaHasta(e.target.value)} />
-        <button className="btn" onClick={cargar}>Actualizar <span className="kbd">F5</span></button>
+        <button className="btn" onClick={() => void cargar()}>Actualizar <span className="kbd">F5</span></button>
       </div>
 
       <div className="ventas-resumen">

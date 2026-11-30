@@ -20,6 +20,7 @@ import { ConfiguracionController } from './configuracion/configuracion.controlle
 import { AutomatizacionesController } from './automatizaciones/automatizaciones.controller';
 import { AutomatizacionesService } from './automatizaciones/automatizaciones.service';
 import { ComprasDocumentosService } from './compras/compras-documentos.service';
+import { ArticulosDocumentosService } from './articulos/articulos-documentos.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
 import { AuthModule } from './auth/auth.module';
@@ -39,6 +40,6 @@ import { CatalogoService } from './catalogo/catalogo.service';
 @Module({
   imports: [ScheduleModule.forRoot(), AuthModule, TiendasModule, DependientesModule, FacturacionModule],
   controllers: [AppController, CatalogosController, ArticulosController, StockController, ProveedoresController, ComprasController, VentasController, ClientesController, UsuariosController, CajasController, CajaDiariaController, ReservasController, PagosController, AuditoriaController, CsvController, ExportacionesController, ConsolaController, ConfiguracionController, AutomatizacionesController, AuthController, WebController, EtiquetasPlantillasController, CatalogoController],
-  providers: [AppService, PrismaService, ComprasDocumentosService, EtiquetasService, AutomatizacionesService, CatalogoService],
+  providers: [AppService, PrismaService, ComprasDocumentosService, ArticulosDocumentosService, EtiquetasService, AutomatizacionesService, CatalogoService],
 })
 export class AppModule {}

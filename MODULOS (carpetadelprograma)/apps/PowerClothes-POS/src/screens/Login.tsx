@@ -3,6 +3,7 @@ import './Login.css';
 import { auth } from '../api/endpoints';
 import { getApiBase, setApiBase, setAuthToken } from '../api/client';
 import { Logo } from '../components/Logo';
+import { useCambiosSinGuardar } from '../hooks/useCambiosSinGuardar';
 
 interface LoginProps {
   onLogin: (token: string, usuario: { id: string; nombre: string; nombreUsuario: string; rol: string }) => void;
@@ -20,6 +21,12 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
   const [serverGuardando, setServerGuardando] = useState(false);
   const [serverMensaje, setServerMensaje] = useState('');
   const [serverMensajeTipo, setServerMensajeTipo] = useState<'ok' | 'error'>('ok');
+  const cerrarEditorServidor = () => {
+    setServerEditOpen(false);
+    setServerDraft(serverUrl);
+    setServerMensaje('');
+  };
+  const { solicitar, dialogo, reiniciar } = useCambiosSinGuardar({ serverDraft }, cerrarEditorServidor, serverEditOpen);
 
   useEffect(() => {
     const prevBodyBg = document.body.style.background;
@@ -52,9 +59,14 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
   }, []);
 
   const toggleEditorServidor = () => {
+    if (serverEditOpen) {
+      solicitar(cerrarEditorServidor);
+      return;
+    }
     setServerDraft(serverUrl);
     setServerMensaje('');
-    setServerEditOpen((abierto) => !abierto);
+    reiniciar(serverUrl);
+    setServerEditOpen(true);
   };
 
   const guardarServidor = async () => {
@@ -65,6 +77,7 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
       const base = await setApiBase(serverDraft);
       setServerUrl(base);
       setServerDraft(base);
+      reiniciar(base);
       setServerEditOpen(false);
       try {
         const res = await fetch(`${base}/health`);
@@ -218,6 +231,7 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
           <span className="login-version">v0.1.0</span>
         </div>
       </div>
+      {dialogo}
     </div>
   );
 };

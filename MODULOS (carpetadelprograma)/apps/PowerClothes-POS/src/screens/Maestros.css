@@ -1,0 +1,88 @@
+.maestros-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  background-color: var(--fondo);
+  color: var(--barra-titulo);
+}
+
+.maestros-toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  background-color: var(--barra-herr);
+  border-bottom: 1px solid var(--linea-grid);
+}
+
+.maestros-toolbar .input {
+  max-width: 320px;
+}
+
+.maestros-grid-container {
+  flex: 1;
+  overflow: auto;
+}
+
+.maestros-empty {
+  padding: 60px;
+  text-align: center;
+  color: var(--cab-bloque);
+}
+
+.maestros-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.8);
+}
+
+.maestros-modal-card {
+  width: 100%;
+  max-width: 540px;
+  padding: 24px;
+  background-color: var(--fila);
+  border: 1px solid var(--linea-grid);
+  border-radius: 2px;
+}
+
+.maestros-modal-title {
+  margin: 0 0 18px 0;
+  font-size: 18px;
+  color: var(--barra-titulo);
+}
+
+.maestros-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.maestros-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.maestros-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cab-grid);
+}
+
+.maestros-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+@media (max-width: 700px) {
+  .maestros-form {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Barcode39 } from '../components/Barcode39';
-import { Dialogo } from '../components/Dialogo';
 import { PantallaFicha } from '../components/PantallaFicha';
 import { toast } from '../components/ToastNotification';
+import { useCambiosSinGuardar } from '../hooks/useCambiosSinGuardar';
 import './EditorEtiquetasScreen.css';
 
 interface ElementoEtiqueta {
@@ -52,9 +52,14 @@ const DATOS_MUESTRA: Record<string, string> = {
 
 export const EditorEtiquetasScreen: React.FC<EditorEtiquetasScreenProps> = ({ onSalir }) => {
   const [plantilla, setPlantilla] = useState<PlantillaEtiqueta | null>(null);
-  const [confirmacion, setConfirmacion] = useState<'aceptar' | 'cancelar' | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [errorCarga, setErrorCarga] = useState(false);
+  const [cargada, setCargada] = useState(false);
+  const { solicitar, dialogo, reiniciar } = useCambiosSinGuardar(plantilla, onSalir, true);
+
+  useEffect(() => {
+    if (cargada) reiniciar();
+  }, [cargada, reiniciar]);
 
   useEffect(() => {
     let activa = true;
@@ -67,9 +72,11 @@ export const EditorEtiquetasScreen: React.FC<EditorEtiquetasScreenProps> = ({ on
         const plantillas: PlantillaEtiqueta[] = await respuesta.json();
         if (activa && plantillas.length) setPlantilla(plantillas[0]);
         else if (activa) setErrorCarga(true);
+        if (activa) setCargada(true);
       } catch (error: any) {
         if (activa) {
           setErrorCarga(true);
+          setCargada(true);
           toast.error(error.message || 'No se pudieron cargar las plantillas');
         }
       }
@@ -77,18 +84,6 @@ export const EditorEtiquetasScreen: React.FC<EditorEtiquetasScreenProps> = ({ on
     void cargar();
     return () => { activa = false; };
   }, []);
-
-  useEffect(() => {
-    if (confirmacion) return;
-    const manejarEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      setConfirmacion('cancelar');
-    };
-    window.addEventListener('keydown', manejarEscape, true);
-    return () => window.removeEventListener('keydown', manejarEscape, true);
-  }, [confirmacion]);
 
   const actualizar = (campo: keyof PlantillaEtiqueta, valor: string | number) => {
     setPlantilla((actual) => actual ? { ...actual, [campo]: valor } : actual);
@@ -110,21 +105,12 @@ export const EditorEtiquetasScreen: React.FC<EditorEtiquetasScreenProps> = ({ on
       });
       if (!respuesta.ok) throw new Error((await respuesta.json()).message || 'No se pudo guardar la plantilla');
       toast.success('Cambios de etiqueta guardados');
-      setConfirmacion(null);
       onSalir();
     } catch (error: any) {
       toast.error(error.message || 'No se pudieron guardar los cambios');
-      setConfirmacion(null);
     } finally {
       setGuardando(false);
     }
-  };
-
-  const confirmarSalida = () => {
-    const decision = confirmacion;
-    setConfirmacion(null);
-    if (decision === 'aceptar') void guardarYSalir();
-    else onSalir();
   };
 
   const ajustarMargenConFlechas = (event: React.KeyboardEvent<HTMLInputElement>, campo: 'margenXMM' | 'margenYMM') => {
@@ -143,10 +129,20 @@ export const EditorEtiquetasScreen: React.FC<EditorEtiquetasScreenProps> = ({ on
     <main className="etiquetas-sencillo" data-esc-handler>
       <div className="etiquetas-sencillo__toolbar">
         <span>Plantilla: {plantilla?.nombre || 'Cargando…'}</span>
-        <button type="button" aria-label="Salir cancelando cambios" onClick={() => setConfirmacion('cancelar')}>×</button>
+        <button type="button" aria-label="Salir cancelando cambios" onClick={() => solicitar(onSalir)}>×</button>
       </div>
       <PantallaFicha titulo="Diseñador de etiquetas" acciones={(
-        <button className="btn btn-primary" type="button" disabled={!plantilla || guardando} onClick={() => setConfirmacion('aceptar')}>
+        <button
+          className="btn btn-primary"
+          type="button"
+          disabled={!plantilla || guardando}
+          onClick={() => solicitar(() => void guardarYSalir(), {
+            mensaje: '¿Guardar los cambios y salir?',
+            textoAceptar: 'Guardar',
+            textoCancelar: 'Seguir editando',
+            conservarCambios: true,
+          })}
+        >
           {guardando ? 'Guardando…' : 'Validar y salir'}
         </button>
       )}>
@@ -195,16 +191,7 @@ export const EditorEtiquetasScreen: React.FC<EditorEtiquetasScreenProps> = ({ on
           </div>
         )}
       </PantallaFicha>
-      {confirmacion && (
-        <Dialogo
-          titulo="Confirmar salida"
-          mensaje={confirmacion === 'aceptar' ? '¿Estás seguro de salir aceptando los cambios?' : '¿Estás seguro de salir cancelando los cambios?'}
-          textoAceptar="Sí"
-          textoCancelar="No"
-          onAceptar={confirmarSalida}
-          onCancelar={() => setConfirmacion(null)}
-        />
-      )}
+      {dialogo}
     </main>
   );
 };

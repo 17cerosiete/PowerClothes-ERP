@@ -7,6 +7,7 @@ import { BtnIcon } from '../components/common/BtnIcon';
 import { MensajeVacio } from '../components/common/MensajeVacio';
 import { BadgeEstado } from '../components/common/BadgeEstado';
 import { TablaVirtualizada, type ColumnaListado } from '../components/TablaVirtualizada';
+import { useCambiosSinGuardar } from '../hooks/useCambiosSinGuardar';
 
 export const TiendasScreen: React.FC = () => {
   const [lista, setLista] = useState<Tienda[]>([]);
@@ -99,6 +100,24 @@ export const TiendasScreen: React.FC = () => {
   });
 
   const set = (campo: string, valor: string) => setForm(p => ({ ...p, [campo]: valor }));
+  const cerrarModal = () => { setModalAbierto(false); setEditando(null); };
+  const { solicitar, dialogo, reiniciar } = useCambiosSinGuardar(form, cerrarModal, modalAbierto);
+
+  useEffect(() => {
+    if (!modalAbierto) return;
+    const inicial = {
+      codigo: editando?.codigo || '',
+      nombre: editando?.nombre || '',
+      direccion: editando?.direccion || '',
+      telefono: editando?.telefono || '',
+      email: editando?.email || '',
+      cif: editando?.cif || '',
+      pieTicket: editando?.pieTicket || '',
+      activa: editando?.activa ?? true,
+    };
+    setForm(inicial);
+    reiniciar(inicial);
+  }, [editando, modalAbierto, reiniciar]);
 
   return (
     <div className="tiendas-container">
@@ -130,7 +149,7 @@ export const TiendasScreen: React.FC = () => {
       </div>
 
       {modalAbierto && (
-        <div className="modal-overlay" onClick={() => setModalAbierto(false)}>
+        <div className="modal-overlay" onClick={() => solicitar(cerrarModal)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '500px' }}>
             <h2 className="modal-title">{editando ? 'Editar Tienda' : 'Nueva Tienda'}</h2>
             <div className="modal-form">
@@ -161,12 +180,13 @@ export const TiendasScreen: React.FC = () => {
               </div>
             </div>
             <div className="modal-actions">
-              <button className="btn" onClick={() => setModalAbierto(false)}>Cancelar</button>
-              <button className="btn btn-primary" onClick={handleCrear}>Guardar</button>
+              <button className="btn" onClick={() => solicitar(cerrarModal)}>Cancelar</button>
+              <button className="btn btn-primary" onClick={editando ? handleActualizar : handleCrear}>Guardar</button>
             </div>
           </div>
         </div>
       )}
+      {dialogo}
     </div>
   );
 };

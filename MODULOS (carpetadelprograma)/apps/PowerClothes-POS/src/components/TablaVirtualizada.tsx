@@ -17,6 +17,7 @@ interface TablaVirtualizadaProps<T> {
   claveFila: (fila: T) => string;
   storageKey: string;
   onAbrir?: (fila: T) => void;
+  onSeleccion?: (fila: T | null) => void;
   onAnadir?: () => void;
   onBorrar?: (fila: T) => void;
   onBuscar?: () => void;
@@ -34,6 +35,7 @@ export function TablaVirtualizada<T>({
   claveFila,
   storageKey,
   onAbrir,
+  onSeleccion,
   onAnadir,
   onBorrar,
   onBuscar,
@@ -105,6 +107,7 @@ export function TablaVirtualizada<T>({
   const cambiarSeleccion = (indice: number) => {
     const siguiente = Math.max(0, Math.min(filasOrdenadas.length - 1, indice));
     setSeleccion(siguiente);
+    onSeleccion?.(filasOrdenadas[siguiente] ?? null);
     const contenedor = scrollRef.current;
     if (contenedor) {
       const filaTop = siguiente * altoFila;

@@ -2,6 +2,7 @@ export type FilaCsvArticulo = {
   numeroLinea: number;
   codigo: string;
   codigoBarras?: string;
+  codigoMadre?: string;
   nombreModelo: string;
   descripcion?: string;
   referencia?: string;
@@ -35,8 +36,8 @@ const cabeceras: Record<string, keyof FilaCsvArticulo> = {
   precio_venta: 'precioVenta', precioventa: 'precioVenta',
   precio_rebaja: 'precioRebaja', preciorebaja: 'precioRebaja', rebaja: 'precioRebaja',
   iva: 'ivaPct', iva_pct: 'ivaPct', stock: 'stockInicial', stock_actual: 'stockInicial',
-  activo: 'activo', proveedor: 'proveedor', foto: 'fotoUrl', foto_url: 'fotoUrl', ruta_foto: 'fotoUrl',
-  marca: 'marca', color_fabricante: 'colorFabricante', colorfabricante: 'colorFabricante',
+  activo: 'activo', proveedor: 'proveedor', foto: 'fotoUrl', foto_url: 'fotoUrl', ruta_foto: 'fotoUrl', madre: 'codigoMadre', codigo_madre: 'codigoMadre',
+  marca: 'marca', color: 'color', color_fabricante: 'colorFabricante', colorfabricante: 'colorFabricante',
   grupo: 'grupo', seccion: 'seccion', sección: 'seccion', series: 'tipoTalla', serie: 'tipoTalla', tipo_talla: 'tipoTalla', tallaje: 'tipoTalla',
   talla: 'tallaValor', talla_valor: 'tallaValor', temporada: 'temporada',
 };
@@ -100,7 +101,7 @@ export function parsearCsvArticulos(texto: string): ResultadoParseoCsv {
     const iva = numero(valor('ivaPct'));
     const activo = booleano(valor('activo'));
     const fila: FilaCsvArticulo = {
-      numeroLinea: indiceFila + 2, codigo: valor('codigo') ?? '', codigoBarras: valor('codigoBarras') || undefined, nombreModelo: valor('nombreModelo') ?? '',
+      numeroLinea: indiceFila + 2, codigo: valor('codigo') ?? '', codigoBarras: valor('codigoBarras') || undefined, codigoMadre: valor('codigoMadre') || undefined, nombreModelo: valor('nombreModelo') ?? '',
       precioCoste: coste ?? Number.NaN, ivaPct: iva ?? Number.NaN, activo: activo ?? true,
       grupo: valor('grupo') ?? '', seccion: valor('seccion') ?? '', color: valor('color') ?? '',
       tipoTalla: valor('tipoTalla') ?? '', tallaValor: valor('tallaValor') ?? '', temporada: valor('temporada') ?? '',

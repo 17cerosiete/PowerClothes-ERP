@@ -1,0 +1,117 @@
+.importar-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.8);
+}
+
+.importar-card {
+  width: 100%;
+  max-width: 820px;
+  max-height: 88vh;
+  overflow: auto;
+  padding: 24px;
+  background-color: var(--fila);
+  border: 1px solid var(--linea-grid);
+  border-radius: 2px;
+}
+
+.importar-titulo {
+  margin: 0 0 10px 0;
+  font-size: 18px;
+}
+
+.importar-ayuda {
+  margin: 0 0 16px 0;
+  color: var(--cab-bloque);
+  font-size: 13px;
+}
+
+.importar-controles {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.importar-archivo {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.importar-texto {
+  width: 100%;
+  min-height: 110px;
+  margin-top: 14px;
+  font-family: var(--font-mono, monospace);
+}
+
+.importar-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.importar-errores {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--linea-grid);
+  background-color: var(--fila-alterna);
+  color: var(--barra-titulo);
+  font-size: 13px;
+}
+
+.importar-errores ul {
+  margin: 8px 0 0 18px;
+  padding: 0;
+}
+
+.importar-avisos {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--linea-grid);
+  background-color: var(--fila);
+  color: var(--cab-bloque);
+  font-size: 13px;
+}
+
+.importar-avisos ul {
+  margin: 8px 0 0 18px;
+  padding: 0;
+}
+
+.importar-vista {
+  margin-top: 16px;
+  font-size: 13px;
+}
+
+.importar-tabla {
+  margin-top: 8px;
+  overflow: auto;
+  max-height: 260px;
+  border: 1px solid var(--linea-grid);
+}
+
+.importar-tabla table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.importar-tabla th {
+  background-color: var(--cab-grid);
+  color: var(--texto-inverso);
+  text-align: left;
+  padding: 6px 8px;
+  position: sticky;
+  top: 0;
+}
+
+.importar-tabla td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--linea-grid);
+}

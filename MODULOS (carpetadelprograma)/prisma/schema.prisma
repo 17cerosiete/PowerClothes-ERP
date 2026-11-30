@@ -31,6 +31,7 @@ model Grupo {
   id        String    @id @default(cuid())
   clave     String    @unique @db.VarChar(10)
   nombre    String    @db.VarChar(50)
+  activo    Boolean   @default(true)
   articulos Articulo[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -40,6 +41,7 @@ model Seccion {
   id        String     @id @default(cuid())
   clave     String     @unique @db.VarChar(20)
   nombre    String     @db.VarChar(80)
+  activo    Boolean    @default(true)
   articulos Articulo[]
   subtipos  Subtipo[]
   createdAt DateTime   @default(now())
@@ -50,15 +52,30 @@ model Color {
   id        String    @id @default(cuid())
   clave     String    @unique @db.VarChar(30)
   nombre    String    @db.VarChar(80)
+  activo    Boolean   @default(true)
   articulos Articulo[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
+}
+
+model CodigoRapido {
+  id          String   @id @default(cuid())
+  alias       String   @db.VarChar(20)
+  campo       String   @db.VarChar(40)
+  valor       String   @db.VarChar(120)
+  descripcion String?  @db.VarChar(120)
+  activo      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([alias, campo])
 }
 
 model TipoTalla {
   id          String             @id @default(cuid())
   clave       String             @unique @db.VarChar(20)
   nombre      String             @db.VarChar(80)
+  activo      Boolean            @default(true)
   valores     TallaValor[]
   seriesTallaValores SeriesTallaValor[]
   articulos   Articulo[]
@@ -72,6 +89,7 @@ model TallaValor {
   tipoTallaId String
   tipoTalla   TipoTalla   @relation(fields: [tipoTallaId], references: [id], onDelete: Cascade)
   articulos   Articulo[]
+  articulosTalla ArticuloTalla[]
   activo      Boolean     @default(true)
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
@@ -127,11 +145,12 @@ model Articulo {
   color         Color           @relation(fields: [colorId], references: [id])
   tipoTallaId   String
   tipoTalla     TipoTalla       @relation(fields: [tipoTallaId], references: [id])
-  tallaValorId  String
-  tallaValor    TallaValor      @relation(fields: [tallaValorId], references: [id])
+  tallaValorId  String?
+  tallaValor    TallaValor?     @relation(fields: [tallaValorId], references: [id])
   temporadaId   String
   temporada     Temporada       @relation(fields: [temporadaId], references: [id])
 
+  tallas          ArticuloTalla[]
   movimientosStock MovimientoStock[]
   lineasCompra     LineaCompra[]
   lineasVenta      LineaVenta[]
@@ -145,10 +164,36 @@ model Articulo {
   @@index([codigo])
 }
 
+model ArticuloTalla {
+  id            String     @id @default(cuid())
+  articuloId    String
+  articulo      Articulo   @relation(fields: [articuloId], references: [id], onDelete: Cascade)
+  tallaValorId  String
+  tallaValor    TallaValor @relation(fields: [tallaValorId], references: [id])
+  codigo        String     @db.VarChar(40)
+  codigoMadre   String?    @db.VarChar(80)
+  codigoBarras  String?    @db.VarChar(80)
+  stockActual   Int        @default(0)
+  activo        Boolean    @default(true)
+  movimientos   MovimientoStock[]
+  lineasCompra  LineaCompra[]
+  lineasVenta   LineaVenta[]
+  reservas      Reserva[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@unique([articuloId, tallaValorId])
+  @@unique([codigo])
+  @@index([articuloId])
+  @@index([codigoMadre])
+}
+
 model MovimientoStock {
   id          String     @id @default(cuid())
   articuloId  String
   articulo    Articulo   @relation(fields: [articuloId], references: [id], onDelete: Cascade)
+  articuloTallaId String?
+  articuloTalla ArticuloTalla? @relation(fields: [articuloTallaId], references: [id], onDelete: SetNull)
   compraId    String?
   compra      Compra?    @relation(fields: [compraId], references: [id], onDelete: SetNull)
   temporadaId String?
@@ -162,6 +207,7 @@ model MovimientoStock {
   updatedAt   DateTime   @updatedAt
 
   @@index([articuloId, createdAt])
+  @@index([articuloTallaId])
   @@index([compraId])
   @@index([temporadaId])
 }
@@ -192,6 +238,7 @@ model Compra {
   ivaPct        Decimal       @db.Decimal(5, 2)
   descuentoPct  Decimal       @db.Decimal(5, 2)
   estado        String        @default("pendiente") @db.VarChar(30)
+  activo        Boolean       @default(true)
   lineas        LineaCompra[]
   movimientos   MovimientoStock[]
   createdAt     DateTime      @default(now())
@@ -204,9 +251,12 @@ model LineaCompra {
   compra        Compra    @relation(fields: [compraId], references: [id], onDelete: Cascade)
   articuloId    String
   articulo      Articulo  @relation(fields: [articuloId], references: [id])
+  articuloTallaId String?
+  articuloTalla ArticuloTalla? @relation(fields: [articuloTallaId], references: [id], onDelete: SetNull)
   temporadaId   String?
   temporada     Temporada? @relation(fields: [temporadaId], references: [id], onDelete: SetNull)
   cantidad      Int
+  recibido      Int       @default(0)
   precioCoste   Decimal   @db.Decimal(10, 2)
   descuentoPct  Decimal   @db.Decimal(5, 2) @default(0)
   createdAt     DateTime  @default(now())
@@ -350,6 +400,8 @@ model Reserva {
   cliente         Cliente   @relation(fields: [clienteId], references: [id])
   articuloId      String?
   articulo        Articulo? @relation(fields: [articuloId], references: [id])
+  articuloTallaId String?
+  articuloTalla   ArticuloTalla? @relation(fields: [articuloTallaId], references: [id], onDelete: SetNull)
   descripcion     String    @db.VarChar(255)
   cantidad        Int       @default(1)
   estado          String    @default("pendiente") @db.VarChar(20)
@@ -463,6 +515,8 @@ model LineaVenta {
   venta         Venta     @relation(fields: [ventaId], references: [id], onDelete: Cascade)
   articuloId    String
   articulo      Articulo  @relation(fields: [articuloId], references: [id])
+  articuloTallaId String?
+  articuloTalla ArticuloTalla? @relation(fields: [articuloTallaId], references: [id], onDelete: SetNull)
   cantidad      Int
   precioVenta   Decimal   @db.Decimal(10, 2)   // precio aplicado en la venta (puede ser rebaja)
   precioPVPOriginal Decimal? @db.Decimal(10, 2) // PVP original antes de rebaja

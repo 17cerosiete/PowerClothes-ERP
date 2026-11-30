@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import './Articulos.css';
-import { articulos, catalogos, Articulo, Catalogo } from '../api/endpoints';
+import { articulos, catalogos, documentos, maestros, Articulo, ArticuloTalla, Catalogo } from '../api/endpoints';
 import { toast } from '../components/ToastNotification';
 import { PanelTitulo } from '../components/common/PanelTitulo';
 import { SectionCard } from '../components/common/SectionCard';
@@ -12,6 +12,8 @@ import { interpretarBusqueda, normalizarBusqueda } from '../services/busqueda';
 import { TablaVirtualizada, type ColumnaListado } from '../components/TablaVirtualizada';
 import { ArticuloFicha } from './ArticuloFicha';
 import { Dialogo } from '../components/Dialogo';
+import { ImportarCsvModal } from '../components/ImportarCsvModal';
+import { useCambiosSinGuardar } from '../hooks/useCambiosSinGuardar';
 
 interface ArticulosScreenProps {
   onBack?: () => void;
@@ -62,6 +64,7 @@ export const ArticulosScreen: React.FC<ArticulosScreenProps> = ({ onBack }) => {
   const [modalImportar, setModalImportar] = useState(false);
   const [editando, setEditando] = useState<Articulo | null>(null);
   const [articuloSeleccionado, setArticuloSeleccionado] = useState<Articulo | null>(null);
+  const [articuloEnFila, setArticuloEnFila] = useState<Articulo | null>(null);
   const [articuloParaDesactivar, setArticuloParaDesactivar] = useState<Articulo | null>(null);
   const [catalogosData, setCatalogosData] = useState<{
     grupos: Catalogo[];
@@ -74,9 +77,25 @@ export const ArticulosScreen: React.FC<ArticulosScreenProps> = ({ onBack }) => {
   const busquedaRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    cargarArticulos();
     cargarCatalogos();
   }, []);
+
+  // @@texto@@ se resuelve en el servidor para poder buscar en TODOS los campos,
+  // no solo en los que ya están cargados en la pantalla.
+  useEffect(() => {
+    if (uiTest) return;
+    let activo = true;
+    if (!busqueda.trim().startsWith('@@')) {
+      void cargarArticulos();
+      return () => { activo = false; };
+    }
+    setCargando(true);
+    void articulos.filtrar({ q: busqueda })
+      .then((datos) => { if (activo) { setLista(datos); setArticuloEnFila(null); } })
+      .catch((error: any) => toast.error('Error buscando artículos: ' + error.message))
+      .finally(() => { if (activo) setCargando(false); });
+    return () => { activo = false; };
+  }, [busqueda, mostrarTodos]);
 
   useEffect(() => {
     const manejarEsc = (event: KeyboardEvent) => {
@@ -110,6 +129,7 @@ export const ArticulosScreen: React.FC<ArticulosScreenProps> = ({ onBack }) => {
     try {
       const data = await articulos.listar(todas ? {} : { activo: 'true' });
       setLista(data);
+      setArticuloEnFila(null);
     } catch (e: any) {
       toast.error('Error cargando artículos: ' + e.message);
     } finally {
@@ -154,6 +174,15 @@ export const ArticulosScreen: React.FC<ArticulosScreenProps> = ({ onBack }) => {
     setArticuloSeleccionado(articulo);
   };
 
+  const handleImprimirStock = async (articulo: Articulo) => {
+    try {
+      await documentos.descargar(`/articulos/${articulo.id}/stock.pdf`, `stock-${articulo.codigo}.pdf`);
+      toast.success('Informe de stock generado');
+    } catch (e: any) {
+      toast.error('No se pudo imprimir el stock: ' + e.message);
+    }
+  };
+
   const handleEliminar = (articulo: Articulo) => {
     setArticuloParaDesactivar(articulo);
   };
@@ -164,8 +193,8 @@ export const ArticulosScreen: React.FC<ArticulosScreenProps> = ({ onBack }) => {
     setArticuloParaDesactivar(null);
     try {
       const token = localStorage.getItem('token');
-      await fetch(`/articulos/${articulo.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-      toast.success('Artículo desactivado');
+      const respuesta = await fetch(`/articulos/${articulo.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()).catch(() => ({ borrada: true }));
+      toast.success(respuesta.bajada ? 'Artículo dado de baja' : 'Artículo borrado');
       if (articuloSeleccionado?.id === articulo.id) setArticuloSeleccionado(null);
       cargarArticulos();
     } catch (e: any) {
@@ -256,6 +285,16 @@ export const ArticulosScreen: React.FC<ArticulosScreenProps> = ({ onBack }) => {
           variant="ghost"
           onClick={() => setModalImportar(true)}
         />
+        <BtnIcon
+          icon="🖨️"
+          label="Imprimir stock"
+          shortcut=""
+          variant="ghost"
+          onClick={() => {
+            if (!articuloEnFila) { toast.error('Selecciona un artículo en la lista'); return; }
+            void handleImprimirStock(articuloEnFila);
+          }}
+        />
       </div>
 
       <div className="articulos-grid-container">
@@ -270,6 +309,7 @@ export const ArticulosScreen: React.FC<ArticulosScreenProps> = ({ onBack }) => {
             claveFila={(articulo) => articulo.id}
             storageKey="listado-articulos"
             onAbrir={handleVerFicha}
+            onSeleccion={setArticuloEnFila}
             onAnadir={handleNuevo}
             onBorrar={handleEliminar}
             onBuscar={() => busquedaRef.current?.focus()}
@@ -285,6 +325,15 @@ export const ArticulosScreen: React.FC<ArticulosScreenProps> = ({ onBack }) => {
 
       {articuloSeleccionado && (
         <div className="articulos-ficha-view">
+          <div className="articulos-toolbar">
+            <BtnIcon
+              icon="🖨️"
+              label="Imprimir stock"
+              shortcut=""
+              variant="ghost"
+              onClick={() => void handleImprimirStock(articuloSeleccionado)}
+            />
+          </div>
           <ArticuloFicha
             articulo={articuloSeleccionado}
             foto={getFotoDisplay(articuloSeleccionado)}
@@ -318,6 +367,14 @@ export const ArticulosScreen: React.FC<ArticulosScreenProps> = ({ onBack }) => {
           onCancelar={() => setArticuloParaDesactivar(null)}
         />
       )}
+
+      {modalImportar && (
+        <ImportarCsvModal
+          tipo="articulos"
+          onCerrar={() => setModalImportar(false)}
+          onImportado={() => { void cargarArticulos(); void cargarCatalogos(); }}
+        />
+      )}
     </div>
   );
 };
@@ -344,12 +401,83 @@ const ArticuloModal: React.FC<{ articulo: Articulo | null; catalogos: any; onCer
     seccion: articulo?.seccion.clave || '',
     color: articulo?.color.clave || '',
     tipoTalla: articulo?.tipoTalla.clave || '',
-    tallaValor: articulo?.tallaValor.valor || '',
+    tallaValor: articulo?.tallaValor?.valor || '',
     temporada: articulo?.temporada.clave || '',
   });
+  const [rapidos, setRapidos] = useState<any[]>([]);
+  const [codigoRapido, setCodigoRapido] = useState('');
+  const [tallas, setTallas] = useState<ArticuloTalla[]>([]);
+  const [tallasEliminadas, setTallasEliminadas] = useState<string[]>([]);
+  const [valoresTalla, setValoresTalla] = useState<any[]>([]);
+  const { solicitar, dialogo } = useCambiosSinGuardar({ form, codigoRapido, tallas }, onCerrar, true);
+
+  useEffect(() => {
+    maestros.listar('codigos-rapidos')
+      .then((datos) => setRapidos(datos.filter((d) => d.activo !== false)))
+      .catch(() => setRapidos([]));
+    maestros.listar('valores-talla')
+      .then((datos) => setValoresTalla(datos.filter((d) => d.activo !== false)))
+      .catch(() => setValoresTalla([]));
+  }, []);
+
+  useEffect(() => {
+    setTallasEliminadas([]);
+    if (!articulo) { setTallas([]); return; }
+    void articulos.listarTallas(articulo.id)
+      .then((datos) => setTallas(datos))
+      .catch(() => setTallas([]));
+  }, [articulo?.id]);
 
   const handleChange = (campo: string, valor: string) => {
     setForm(prev => ({ ...prev, [campo]: valor }));
+  };
+
+  const tipoTallaId = (catalogos.tiposTalla as Catalogo[]).find((tipo) => tipo.clave === form.tipoTalla)?.id || '';
+  const valoresDelTipo = valoresTalla.filter((valor) => valor.tipoTallaId === tipoTallaId);
+
+  const agregarTalla = () => {
+    const valor = valoresDelTipo[0];
+    if (!valor) { toast.error('Crea primero los valores de esa talla en Maestros'); return; }
+    if (tallas.some((talla) => talla.tallaValorId === valor.id)) { toast.error('Esa talla ya está en el artículo'); return; }
+    setTallas((actuales) => [...actuales, {
+      id: '', articuloId: articulo?.id || '', tallaValorId: valor.id, tallaValor: { id: valor.id, valor: valor.valor },
+      codigo: `${form.codigo}-${valor.valor}`, codigoMadre: form.codigo || null, codigoBarras: null,
+      stockActual: 0, activo: true,
+    }]);
+  };
+
+  const cambiarTalla = (indice: number, campo: keyof ArticuloTalla, valor: any) => {
+    setTallas((actuales) => actuales.map((talla, i) => i === indice ? { ...talla, [campo]: valor } : talla));
+  };
+
+  const quitarTalla = (indice: number) => {
+    const talla = tallas[indice];
+    if (!talla) return;
+    if (talla.id) setTallasEliminadas((actuales) => [...actuales, talla.id]);
+    setTallas((actuales) => actuales.filter((_, i) => i !== indice));
+  };
+
+  const aplicarCodigoRapido = (valor: string) => {
+    const alias = valor.trim().toUpperCase();
+    setCodigoRapido(alias);
+    if (!alias) return;
+    const filas = rapidos.filter((d) => d.alias.toUpperCase() === alias);
+    if (filas.length === 0) return;
+    const destinos: Record<string, string> = {
+      seccion: 'seccion', nombre: 'nombreModelo', marca: 'marca', color: 'color',
+      grupo: 'grupo', tipoTalla: 'tipoTalla', talla: 'tallaValor', tallaValor: 'tallaValor',
+      temporada: 'temporada', codigoBarras: 'codigoBarras', referencia: 'referencia',
+      descripcion: 'descripcion', observaciones: 'notas',
+    };
+    setForm((prev) => {
+      const siguiente = { ...prev };
+      filas.forEach((fila) => {
+        const destino = destinos[fila.campo] || fila.campo;
+        if (destino in siguiente) (siguiente as any)[destino] = fila.valor;
+      });
+      return siguiente;
+    });
+    toast.success(`Código ${alias} aplicado`);
   };
 
   const handleGuardar = async () => {
@@ -370,7 +498,6 @@ const ArticuloModal: React.FC<{ articulo: Articulo | null; catalogos: any; onCer
       precioVenta: form.precioVenta ? Number(form.precioVenta) : null,
       precioRebaja: form.precioRebaja ? Number(form.precioRebaja) : null,
       ivaPct: Number(form.ivaPct),
-      stockActual: articulo ? articulo.stockActual : Number(form.stockInicial),
       proveedor: form.proveedor || null,
       fotoUrl: form.fotoUrl || null,
       marca: form.marca || null,
@@ -379,7 +506,6 @@ const ArticuloModal: React.FC<{ articulo: Articulo | null; catalogos: any; onCer
       seccion: { connect: { clave: form.seccion } },
       color: { connect: { clave: form.color } },
       tipoTalla: { connect: { clave: form.tipoTalla } },
-      tallaValor: { connect: { tipoTallaId_valor: { tipoTallaId: '', valor: form.tallaValor } } },
       temporada: { connect: { clave: form.temporada } },
     };
 
@@ -392,6 +518,21 @@ const ArticuloModal: React.FC<{ articulo: Articulo | null; catalogos: any; onCer
         const error = await respuesta.json().catch(() => ({}));
         throw new Error(error.message || 'No se pudo guardar el artículo');
       }
+      const guardado = await respuesta.json();
+      const idArticulo: string = articulo?.id || guardado.id;
+      for (const tallaId of tallasEliminadas) await articulos.borrarTalla(idArticulo, tallaId);
+      for (const talla of tallas) {
+        if (talla.id) {
+          await articulos.actualizarTalla(idArticulo, talla.id, { codigo: talla.codigo, codigoMadre: talla.codigoMadre });
+        } else {
+          await articulos.crearTalla(idArticulo, {
+            tallaValorId: talla.tallaValorId,
+            codigo: talla.codigo,
+            codigoMadre: talla.codigoMadre,
+            stockActual: talla.stockActual,
+          });
+        }
+      }
       toast.success(articulo ? 'Artículo actualizado' : 'Artículo creado');
       onGuardado();
     } catch (e: any) {
@@ -400,7 +541,8 @@ const ArticuloModal: React.FC<{ articulo: Articulo | null; catalogos: any; onCer
   };
 
   return (
-    <div className="modal-overlay" onClick={onCerrar}>
+    <>
+    <div className="modal-overlay" onClick={() => solicitar(onCerrar)}>
       <div className="modal-card ficha-modal" onClick={(e) => e.stopPropagation()}>
         <div className="ficha-header">
           <h2 className="ficha-titulo">{articulo ? 'Editar Artículo' : 'Nuevo Artículo'}</h2>
@@ -410,6 +552,20 @@ const ArticuloModal: React.FC<{ articulo: Articulo | null; catalogos: any; onCer
         <div className="ficha-contenido">
           <div className="ficha-form">
             <div className="form-row">
+              <div className="form-group">
+                <label>Código rápido</label>
+                <input
+                  className="input"
+                  list="codigos-rapidos"
+                  value={codigoRapido}
+                  placeholder="CMT, CAMIS, LR, TR..."
+                  onChange={(e) => aplicarCodigoRapido(e.target.value)}
+                />
+                <datalist id="codigos-rapidos">
+                  {rapidos.map((d) => <option key={d.id} value={d.alias}>{d.descripcion || d.campo + ': ' + d.valor}</option>)}
+                </datalist>
+                <small>Escribe el código y se rellenan los campos</small>
+              </div>
               <div className="form-group">
                 <label>Código *</label>
                 <input className="input" value={form.codigo} onChange={(e) => handleChange('codigo', e.target.value)} />
@@ -504,13 +660,46 @@ const ArticuloModal: React.FC<{ articulo: Articulo | null; catalogos: any; onCer
                 <CampoCatalogo value={form.tipoTalla} opciones={catalogos.tiposTalla} onChange={v => handleChange('tipoTalla', v)} onSelect={t => handleChange('tipoTalla', t.clave || t.nombre)} />
               </div>
               <div className="form-group">
-                <label>Talla Valor</label>
-                <input className="input" value={form.tallaValor} onChange={(e) => handleChange('tallaValor', e.target.value)} />
-              </div>
-              <div className="form-group">
                 <label>Temporada</label>
                 <CampoCatalogo value={form.temporada} opciones={catalogos.temporadas} onChange={v => handleChange('temporada', v)} onSelect={t => handleChange('temporada', t.clave || t.nombre)} />
               </div>
+            </div>
+
+            <div className="tallas-bloque">
+              <div className="tallas-cabecera">
+                <strong>Tallas del artículo</strong>
+                <button type="button" className="btn" onClick={agregarTalla}>Añadir talla</button>
+              </div>
+              <table className="tallas-tabla">
+                <thead>
+                  <tr><th>Talla</th><th>Código</th><th>Código madre</th><th>Stock</th><th></th></tr>
+                </thead>
+                <tbody>
+                  {tallas.length === 0 && (
+                    <tr><td colSpan={5}>Sin tallas. El stock queda a 0.</td></tr>
+                  )}
+                  {tallas.map((talla, indice) => (
+                    <tr key={talla.id || `${talla.tallaValorId}-${indice}`}>
+                      <td>{talla.tallaValor?.valor || valoresTalla.find((valor) => valor.id === talla.tallaValorId)?.valor || ''}</td>
+                      <td><input className="input" value={talla.codigo} onChange={(e) => cambiarTalla(indice, 'codigo', e.target.value)} /></td>
+                      <td><input className="input" value={talla.codigoMadre || ''} onChange={(e) => cambiarTalla(indice, 'codigoMadre', e.target.value)} /></td>
+                      <td>
+                        <input
+                          className="input"
+                          type="number"
+                          min="0"
+                          disabled={Boolean(talla.id)}
+                          title={talla.id ? 'El stock se cambia con movimientos' : 'Stock inicial de esta talla'}
+                          value={talla.stockActual}
+                          onChange={(e) => cambiarTalla(indice, 'stockActual', Number(e.target.value))}
+                        />
+                      </td>
+                      <td><button type="button" className="btn" onClick={() => quitarTalla(indice)}>Quitar</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <small>El stock total del artículo es la suma de todas las tallas.</small>
             </div>
           </div>
 
@@ -534,10 +723,12 @@ const ArticuloModal: React.FC<{ articulo: Articulo | null; catalogos: any; onCer
         </div>
 
         <div className="modal-actions">
-          <button className="btn" onClick={onCerrar}>Cancelar (Esc)</button>
+          <button className="btn" onClick={() => solicitar(onCerrar)}>Cancelar (Esc)</button>
           <button className="btn btn-primary" onClick={handleGuardar}><span className="icon">💾</span> Guardar (Intro)</button>
         </div>
       </div>
     </div>
+    {dialogo}
+    </>
   );
 };

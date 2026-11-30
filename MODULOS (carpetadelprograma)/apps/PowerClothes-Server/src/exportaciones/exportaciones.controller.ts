@@ -15,17 +15,27 @@ export class ExportacionesController {
   @Get('articulos')
   async articulos(@Query('formato') formato: Formato = 'csv') {
     const articulos = await this.prisma.articulo.findMany({
-      include: { grupo: true, seccion: true, color: true, tipoTalla: true, tallaValor: true, temporada: true },
+      include: { grupo: true, seccion: true, color: true, tipoTalla: true, tallaValor: true, temporada: true, tallas: { include: { tallaValor: true }, orderBy: { createdAt: 'asc' } } },
       orderBy: { codigo: 'asc' },
     });
-    const filas = articulos.map((articulo) => ({
-      referencia: articulo.codigo, codigo_barras: articulo.codigoBarras, nombre_modelo: articulo.nombreModelo,
-      descripcion: articulo.descripcion, precio_coste: articulo.precioCoste.toString(), margen: articulo.margenPct?.toString(),
-      precio_venta: articulo.precioVenta?.toString(), iva: articulo.ivaPct.toString(), stock: articulo.stockActual,
-      activo: articulo.activo ? 'si' : 'no', proveedor: articulo.proveedor, foto_url: articulo.fotoUrl, marca: articulo.marca,
-      color_fabricante: articulo.colorFabricante, grupo: articulo.grupo.clave, seccion: articulo.seccion.clave,
-      color: articulo.color.clave, tipo_talla: articulo.tipoTalla.clave, talla: articulo.tallaValor.valor, temporada: articulo.temporada.clave,
-    }));
+    const filas = articulos.flatMap((articulo) => {
+      const base = {
+        referencia: articulo.codigo, codigo_barras: articulo.codigoBarras, nombre_modelo: articulo.nombreModelo,
+        descripcion: articulo.descripcion, precio_coste: articulo.precioCoste.toString(), margen: articulo.margenPct?.toString(),
+        precio_venta: articulo.precioVenta?.toString(), iva: articulo.ivaPct.toString(), stock: articulo.stockActual,
+        activo: articulo.activo ? 'si' : 'no', proveedor: articulo.proveedor, foto_url: articulo.fotoUrl, marca: articulo.marca,
+        color_fabricante: articulo.colorFabricante, grupo: articulo.grupo.clave, seccion: articulo.seccion.clave,
+        color: articulo.color.clave, tipo_talla: articulo.tipoTalla.clave, talla: articulo.tallaValor?.valor ?? '', temporada: articulo.temporada.clave,
+      };
+      if (articulo.tallas.length === 0) return [base];
+      return articulo.tallas.map((talla) => ({
+        ...base,
+        referencia: talla.codigo,
+        codigo_barras: talla.codigoBarras,
+        talla: talla.tallaValor.valor,
+        stock: talla.stockActual,
+      }));
+    });
     return this.respuesta('articulos', formato, filas);
   }
 

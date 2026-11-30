@@ -121,7 +121,7 @@ export class AutomatizacionesService {
       seccion: a.seccion.clave,
       color: a.color.clave,
       tipoTalla: a.tipoTalla.clave,
-      tallaValor: a.tallaValor.valor,
+      tallaValor: a.tallaValor?.valor ?? '',
       temporada: a.temporada.clave,
     })));
     fs.writeFileSync(path.join(exportDir, `articulos-${timestamp}.csv`), csvArticulos);

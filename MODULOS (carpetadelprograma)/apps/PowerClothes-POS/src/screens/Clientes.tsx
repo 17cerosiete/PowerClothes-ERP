@@ -8,6 +8,7 @@ import { MensajeVacio } from '../components/common/MensajeVacio';
 import { BadgeEstado } from '../components/common/BadgeEstado';
 import { BtnIcon } from '../components/common/BtnIcon';
 import { TablaVirtualizada, type ColumnaListado } from '../components/TablaVirtualizada';
+import { useCambiosSinGuardar } from '../hooks/useCambiosSinGuardar';
 
 interface Cliente {
   id: string;
@@ -234,6 +235,7 @@ const ClienteModal: React.FC<{ cliente: Cliente | null; onCerrar: () => void; on
   });
 
   const set = (campo: string, valor: string) => setForm(p => ({ ...p, [campo]: valor }));
+  const { solicitar, dialogo } = useCambiosSinGuardar(form, onCerrar, true);
 
   const guardar = async () => {
     if (!form.nombre) { toast.error('Nombre obligatorio'); return; }
@@ -252,7 +254,8 @@ const ClienteModal: React.FC<{ cliente: Cliente | null; onCerrar: () => void; on
   };
 
   return (
-    <div className="modal-overlay" onClick={onCerrar}>
+    <>
+    <div className="modal-overlay" onClick={() => solicitar(onCerrar)}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '500px' }}>
         <h2 className="modal-title">{cliente ? 'Editar Cliente' : 'Nuevo Cliente'}</h2>
         <div className="modal-form">
@@ -272,10 +275,12 @@ const ClienteModal: React.FC<{ cliente: Cliente | null; onCerrar: () => void; on
           <div className="form-row"><div className="form-group wide"><label>Observaciones</label><input className="input" value={form.observaciones} onChange={(e) => set('observaciones', e.target.value)} /></div></div>
         </div>
         <div className="modal-actions">
-          <button className="btn" onClick={onCerrar}>Cancelar</button>
+          <button className="btn" onClick={() => solicitar(onCerrar)}>Cancelar</button>
           <button className="btn btn-primary" onClick={guardar}>Guardar</button>
         </div>
       </div>
     </div>
+    {dialogo}
+    </>
   );
 };

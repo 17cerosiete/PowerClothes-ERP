@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   Body,
-  ConflictException,
   Controller,
   Get,
   Headers,
@@ -17,6 +16,7 @@ import { RequireRoles } from '../auth/roles.decorator';
 import { SessionGuard } from '../auth/session.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { UsuarioAutenticado } from '../auth/current-user.decorator';
+import { aplicarStock } from './stock.service';
 
 @Controller('stock')
 @UseGuards(SessionGuard)
@@ -54,6 +54,7 @@ export class StockController {
     @Body()
     body: {
       articuloId: string;
+      articuloTallaId?: string | null;
       tipo: TipoMovimientoStock;
       cantidad: number;
       motivo?: string;
@@ -86,34 +87,17 @@ export class StockController {
         if (!temporada) throw new NotFoundException('Temporada no encontrada');
       }
 
-      const salida = body.tipo === 'SALIDA' || body.tipo === 'TRANSFERENCIA';
-      if (salida) {
-        const actualizado = await tx.articulo.updateMany({
-          where: { id: body.articuloId, stockActual: { gte: Math.abs(cantidad) } },
-          data: { stockActual: { decrement: Math.abs(cantidad) } },
-        });
-        if (actualizado.count !== 1) {
-          throw new ConflictException('No hay stock suficiente para ejecutar el movimiento');
-        }
-      } else if (body.tipo === 'AJUSTE' && cantidad < 0) {
-        const actualizado = await tx.articulo.updateMany({
-          where: { id: body.articuloId, stockActual: { gte: Math.abs(cantidad) } },
-          data: { stockActual: { decrement: Math.abs(cantidad) } },
-        });
-        if (actualizado.count !== 1) {
-          throw new ConflictException('No hay stock suficiente para ejecutar el movimiento');
-        }
-      } else {
-        const incremento = body.tipo === 'ENTRADA' ? Math.abs(cantidad) : cantidad;
-        await tx.articulo.update({
-          where: { id: body.articuloId },
-          data: { stockActual: { increment: incremento } },
-        });
-      }
+      await aplicarStock(tx, {
+        articuloId: body.articuloId,
+        articuloTallaId: body.articuloTallaId ?? null,
+        cantidad,
+        tipo: body.tipo,
+      });
 
       const movimiento = await tx.movimientoStock.create({
         data: {
           articuloId: body.articuloId,
+          articuloTallaId: body.articuloTallaId ?? null,
           tipo: body.tipo,
           cantidad,
           motivo: body.motivo ?? body.tipo,

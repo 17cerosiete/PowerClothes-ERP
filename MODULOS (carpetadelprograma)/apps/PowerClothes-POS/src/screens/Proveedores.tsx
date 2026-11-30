@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import './Proveedores.css';
 import { toast } from '../components/ToastNotification';
 import { TablaVirtualizada, type ColumnaListado } from '../components/TablaVirtualizada';
+import { useCambiosSinGuardar } from '../hooks/useCambiosSinGuardar';
 
 interface Proveedor {
   id: string;
@@ -81,6 +82,7 @@ const ProveedorModal: React.FC<{ proveedor: Proveedor | null; onCerrar: () => vo
     personaContacto: proveedor?.personaContacto || '', direccion: proveedor?.direccion || '', observaciones: proveedor?.observaciones || '',
   });
   const set = (c: string, v: string) => setForm(p => ({ ...p, [c]: v }));
+  const { solicitar, dialogo } = useCambiosSinGuardar(form, onCerrar, true);
 
   const guardar = async () => {
     if (!form.nombre) { toast.error('Nombre obligatorio'); return; }
@@ -99,7 +101,8 @@ const ProveedorModal: React.FC<{ proveedor: Proveedor | null; onCerrar: () => vo
   };
 
   return (
-    <div className="modal-overlay" onClick={onCerrar}>
+    <>
+    <div className="modal-overlay" onClick={() => solicitar(onCerrar)}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '500px' }}>
         <h2 className="modal-title">{proveedor ? 'Editar Proveedor' : 'Nuevo Proveedor'}</h2>
         <div className="modal-form">
@@ -113,10 +116,12 @@ const ProveedorModal: React.FC<{ proveedor: Proveedor | null; onCerrar: () => vo
           <div className="form-row"><div className="form-group wide"><label>Observaciones</label><input className="input" value={form.observaciones} onChange={(e) => set('observaciones', e.target.value)} /></div></div>
         </div>
         <div className="modal-actions">
-          <button className="btn" onClick={onCerrar}>Cancelar</button>
+          <button className="btn" onClick={() => solicitar(onCerrar)}>Cancelar</button>
           <button className="btn btn-primary" onClick={guardar}>Guardar</button>
         </div>
       </div>
     </div>
+    {dialogo}
+    </>
   );
 };

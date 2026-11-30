@@ -67,8 +67,21 @@ export interface Articulo {
   seccion: Catalogo;
   color: Catalogo;
   tipoTalla: Catalogo;
-  tallaValor: { id: string; valor: string };
+  tallaValor: { id: string; valor: string } | null;
   temporada: Catalogo;
+  tallas?: ArticuloTalla[];
+}
+
+export interface ArticuloTalla {
+  id: string;
+  articuloId: string;
+  tallaValorId: string;
+  tallaValor?: { id: string; valor: string };
+  codigo: string;
+  codigoMadre: string | null;
+  codigoBarras: string | null;
+  stockActual: number;
+  activo: boolean;
 }
 
 export interface FamiliaTallasArticulo {
@@ -191,16 +204,28 @@ export const articulos = {
     return apiFetch<Articulo[]>(`/articulos${qs ? '?' + qs : ''}`);
   },
   porId: (id: string) => apiFetch<Articulo>(`/articulos/${id}`),
+  filtrar: (params: { q?: string; grupo?: string; seccion?: string; temporada?: string; color?: string; marca?: string } = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([clave, valor]) => { if (valor !== undefined) query.set(clave, valor); });
+    const sufijo = query.toString();
+    return apiFetch<Articulo[]>(`/articulos/filtrar${sufijo ? '?' + sufijo : ''}`);
+  },
   buscarPorCodigo: (codigo: string) =>
     apiFetch<Articulo>(`/articulos/buscar?q=${encodeURIComponent(codigo)}`).catch(() => null),
   buscarSeriePorCodigo: (codigo: string) =>
     apiFetch<FamiliaTallasArticulo>(`/articulos/buscar-serie?q=${encodeURIComponent(codigo)}`).catch(() => null),
+  listarTallas: (id: string) => apiFetch<ArticuloTalla[]>(`/articulos/${id}/tallas`),
+  crearTalla: (id: string, data: { tallaValorId: string; codigo: string; codigoMadre?: string | null; codigoBarras?: string | null; stockActual?: number }) =>
+    apiFetch<ArticuloTalla>(`/articulos/${id}/tallas`, { method: 'POST', body: JSON.stringify(data) }),
+  actualizarTalla: (id: string, tallaId: string, data: { codigo?: string; codigoMadre?: string | null; codigoBarras?: string | null }) =>
+    apiFetch<ArticuloTalla>(`/articulos/${id}/tallas/${tallaId}`, { method: 'PUT', body: JSON.stringify(data) }),
+  borrarTalla: (id: string, tallaId: string) => apiFetch<{ borrada?: boolean; bajada?: boolean }>(`/articulos/${id}/tallas/${tallaId}`, { method: 'DELETE' }),
 };
 
 export const ventas = {
   listar: () => apiFetch<Venta[]>('/ventas'),
   porId: (id: string) => apiFetch<Venta>(`/ventas/${id}`),
-  crear: (data: { cajaId?: string; clienteId?: string; dependienteId?: string; ivaPct?: number; descuentoPct?: number; serieTicket?: string; esRegalo?: boolean; lineas: Array<{ articuloId: string; cantidad: number; precioVenta: number; descuentoPct?: number }> }) =>
+  crear: (data: { cajaId?: string; clienteId?: string; dependienteId?: string; ivaPct?: number; descuentoPct?: number; serieTicket?: string; esRegalo?: boolean; lineas: Array<{ articuloId: string; articuloTallaId?: string | null; cantidad: number; precioVenta: number; descuentoPct?: number }> }) =>
     apiFetch<Venta>('/ventas', { method: 'POST', body: JSON.stringify(data) }),
   validar: (
     id: string,
@@ -263,11 +288,32 @@ export const cajas = {
   listar: () => apiFetch<Caja[]>('/cajas'),
 };
 
+type DatosCompra = {
+  proveedorId: string;
+  referencia?: string;
+  ivaPct?: number;
+  descuentoPct?: number;
+  temporadaId?: string | null;
+  lineas: Array<{ articuloId: string; articuloTallaId?: string | null; cantidad: number; precioCoste: number; descuentoPct?: number; temporadaId?: string | null }>;
+};
+
 export const compras = {
   listar: () => apiFetch<any[]>('/compras'),
-  crear: (data: { proveedorId: string; referencia?: string; ivaPct?: number; descuentoPct?: number; temporadaId?: string | null; lineas: Array<{ articuloId: string; cantidad: number; precioCoste: number; temporadaId?: string | null }> }) =>
+  filtrar: (params: { q?: string; estado?: string } = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([clave, valor]) => { if (valor !== undefined) query.set(clave, valor); });
+    const sufijo = query.toString();
+    return apiFetch<any[]>(`/compras/filtrar${sufijo ? '?' + sufijo : ''}`);
+  },
+  porId: (id: string) => apiFetch<any>(`/compras/${id}`),
+  crear: (data: DatosCompra) =>
     apiFetch<any>('/compras', { method: 'POST', body: JSON.stringify(data) }),
+  actualizar: (id: string, data: DatosCompra) =>
+    apiFetch<any>(`/compras/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  eliminar: (id: string) => apiFetch<{ borrada: boolean; mensaje: string }>(`/compras/${id}`, { method: 'DELETE' }),
   validar: (id: string) => apiFetch<any>(`/compras/${id}/validar`, { method: 'PUT' }),
+  recibir: (id: string, lineas: Array<{ lineaId: string; cantidad: number }>) =>
+    apiFetch<any>(`/compras/${id}/recibir`, { method: 'POST', body: JSON.stringify({ lineas }) }),
   anular: (id: string) => apiFetch<any>(`/compras/${id}/anular`, { method: 'PUT' }),
 };
 
@@ -283,6 +329,17 @@ export const catalogos = {
   temporadaActual: (frecuencia: number = 2) => apiFetch<CatalogoTemporada>(`/catalogos/temporadas/actual?frecuencia=${frecuencia}`),
   generarTemporadas: (anio: number, frecuencia: number) => apiFetch<CatalogoTemporada[]>('/catalogos/temporadas/generar', { method: 'POST', body: JSON.stringify({ anio, frecuencia }) }),
   tiposTalla: () => apiFetch<Catalogo[]>('/catalogos/tipos-talla'),
+};
+
+/** Maestros configurables desde Parámetros: grupos, secciones, colores, tallas, temporadas y códigos rápidos. */
+export const maestros = {
+  listar: (entidad: string) => apiFetch<any[]>(`/catalogos/maestros/${entidad}`),
+  crear: (entidad: string, data: Record<string, unknown>) =>
+    apiFetch<any>(`/catalogos/maestros/${entidad}`, { method: 'POST', body: JSON.stringify(data) }),
+  actualizar: (entidad: string, id: string, data: Record<string, unknown>) =>
+    apiFetch<any>(`/catalogos/maestros/${entidad}/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  bajar: (entidad: string, id: string) =>
+    apiFetch<any>(`/catalogos/maestros/${entidad}/${id}`, { method: 'DELETE' }),
 };
 
 export const catalogoTipologia = {
@@ -341,6 +398,8 @@ export const automatizaciones = {
 export const csv = {
   previsualizar: (csv: string) => apiFetch<any>('/csv/articulos/previsualizar', { method: 'POST', body: JSON.stringify({ csv }) }),
   importar: (csv: string) => apiFetch<any>('/csv/articulos/importar', { method: 'POST', body: JSON.stringify({ csv }) }),
+  previsualizarArchivo: (archivoBase64: string) => apiFetch<any>('/csv/articulos/previsualizar-archivo', { method: 'POST', body: JSON.stringify({ archivoBase64 }) }),
+  importarArchivo: (archivoBase64: string) => apiFetch<any>('/csv/articulos/importar-archivo', { method: 'POST', body: JSON.stringify({ archivoBase64 }) }),
   importarExcel: (archivoBase64: string) => apiFetch<any>('/csv/articulos/importar-excel', { method: 'POST', body: JSON.stringify({ archivoBase64 }) }),
   previsualizarCompras: (csv: string) => apiFetch<any>('/csv/compras/previsualizar', { method: 'POST', body: JSON.stringify({ csv }) }),
   importarCompras: (csv: string) => apiFetch<any>('/csv/compras/importar', { method: 'POST', body: JSON.stringify({ csv }) }),
@@ -348,4 +407,25 @@ export const csv = {
   exportarClientes: (formato: string) => apiFetch<any>(`/csv/clientes/exportar?formato=${formato}`),
   exportarVentas: (formato: string) => apiFetch<any>(`/csv/ventas/exportar?formato=${formato}`),
   exportarCompras: (formato: string) => apiFetch<any>(`/csv/compras/exportar?formato=${formato}`),
+};
+
+/** Descargar PDFs (albarán, stock...) conservando la sesión y el servidor configurado. */
+export const documentos = {
+  descargar: async (ruta: string, nombreArchivo: string) => {
+    // window.fetch ya añade la base del servidor y el token de la sesión.
+    const respuesta = await fetch(ruta);
+    if (!respuesta.ok) {
+      const detalle = await respuesta.text().catch(() => '');
+      throw new Error(detalle || `No se pudo generar el documento (${respuesta.status})`);
+    }
+    const blob = await respuesta.blob();
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = nombreArchivo;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    URL.revokeObjectURL(url);
+  },
 };

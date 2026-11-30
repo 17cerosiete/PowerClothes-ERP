@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   Body,
-  ConflictException,
   Controller,
   Get,
   Headers,
@@ -19,9 +18,11 @@ import { RequireRoles } from '../auth/roles.decorator';
 import { SessionGuard } from '../auth/session.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { UsuarioAutenticado } from '../auth/current-user.decorator';
+import { aplicarStock } from '../stock/stock.service';
 
 type LineaVentaBody = {
   articuloId: string;
+  articuloTallaId?: string | null;
   cantidad: number;
   precioVenta: number;
   descuentoPct?: number;
@@ -114,7 +115,7 @@ export class VentasController {
     const desde = new Date(Date.now() - Math.max(1, Math.min(Number(horas) || 48, 24 * 30)) * 3600_000);
     const ventas = await this.prisma.venta.findMany({
       where: { estado: { in: ['validada', 'cobrada'] }, createdAt: { gte: desde }, ...(tiendaId ? { tiendaId } : {}) },
-      include: { tienda: true, dependiente: true, lineas: { include: { articulo: { include: { color: true, seccion: true, tallaValor: true } } } }, },
+      include: { tienda: true, dependiente: true, lineas: { include: { articulo: { include: { color: true, seccion: true, tallaValor: true, tallas: { include: { tallaValor: true }, where: { activo: true } } } }, articuloTalla: { include: { tallaValor: true } } } }, },
       orderBy: { createdAt: 'desc' },
     });
     const agrupadas = new Map<string, any>();
@@ -123,32 +124,13 @@ export class VentasController {
       if (seccion && articulo.seccion.clave !== seccion) continue;
       const clave = `${articulo.nombreModelo}|${articulo.colorId}`;
       const previo = agrupadas.get(clave) || { articuloId: articulo.id, articulo: articulo.nombreModelo, modelo: articulo.nombreModelo, color: articulo.color.nombre, fotoUrl: articulo.fotoUrl, codigoBarras: articulo.codigoBarras, stockActual: 0, tallas: {}, ultimaVenta: venta.createdAt, tienda: venta.tienda?.nombre || '-', dependiente: venta.dependiente?.nombre || '-' };
-      previo.tallas[articulo.tallaValor.valor] = (previo.tallas[articulo.tallaValor.valor] || 0) + linea.cantidad;
+      const valorTallaArticulo = linea.articuloTalla?.tallaValor?.valor ?? articulo.tallaValor?.valor ?? 'SIN TALLA';
+      previo.tallas[valorTallaArticulo] = (previo.tallas[valorTallaArticulo] || 0) + linea.cantidad;
       previo.stockActual += articulo.stockActual;
       if (venta.createdAt > previo.ultimaVenta) Object.assign(previo, { ultimaVenta: venta.createdAt, tienda: venta.tienda?.nombre || '-', dependiente: venta.dependiente?.nombre || '-' });
       agrupadas.set(clave, previo);
     }
     return [...agrupadas.values()];
-  }
-
-  // ============================================
-  // OBTENER VENTA POR ID (para F3)
-  // ============================================
-  @Get(':id')
-  async findOne(@Param('id') id: string) {
-    const venta = await this.prisma.venta.findUnique({
-      where: { id },
-      include: {
-        lineas: { include: { articulo: true } },
-        cliente: true,
-        caja: true,
-        dependiente: true,
-        tienda: true,
-        pagos: true,
-      },
-    });
-    if (!venta) throw new NotFoundException('Venta no encontrada');
-    return venta;
   }
 
   // ============================================
@@ -169,12 +151,36 @@ export class VentasController {
     if (q?.trim()) {
       const texto = q.trim();
       if (texto.startsWith('@@')) {
-        const busqueda = texto.slice(2);
-        where.OR = [
-          { identificadorVenta: { equals: busqueda } },
-          { id: { equals: busqueda } },
-          { numeroTicket: { equals: busqueda } },
+        const busqueda = texto.slice(2).replace(/@@$/, '').trim();
+        const contiene = (valor: string) => ({ contains: valor, mode: 'insensitive' as const });
+        const or: Prisma.VentaWhereInput[] = [
+          { id: contiene(busqueda) },
+          { identificadorVenta: contiene(busqueda) },
+          { numeroTicket: contiene(busqueda) },
+          { estado: contiene(busqueda) },
+          { serieTicket: contiene(busqueda) },
+          { versionOriginalId: contiene(busqueda) },
+          { motivoAnulacion: contiene(busqueda) },
+          { tipoIvaVenta: contiene(busqueda) },
+          { cliente: { nombre: contiene(busqueda) } },
+          { cliente: { dni: contiene(busqueda) } },
+          { cliente: { email: contiene(busqueda) } },
+          { dependiente: { nombre: contiene(busqueda) } },
+          { dependiente: { codigo: contiene(busqueda) } },
+          { caja: { codigo: contiene(busqueda) } },
+          { caja: { nombre: contiene(busqueda) } },
+          { tienda: { codigo: contiene(busqueda) } },
+          { tienda: { nombre: contiene(busqueda) } },
+          { lineas: { some: { articulo: { codigo: contiene(busqueda) } } } },
+          { lineas: { some: { articulo: { nombreModelo: contiene(busqueda) } } } },
+          { lineas: { some: { articulo: { codigoMadre: contiene(busqueda) } } } },
+          { lineas: { some: { articulo: { referencia: contiene(busqueda) } } } },
         ];
+        const numero = Number(busqueda);
+        if (busqueda !== '' && Number.isFinite(numero)) {
+          or.push({ total: numero }, { ivaPct: numero }, { descuentoPct: numero }, { version: numero });
+        }
+        where.OR = or;
       } else {
         where.OR = [
           { identificadorVenta: { contains: texto, mode: 'insensitive' } },
@@ -210,6 +216,26 @@ export class VentasController {
       },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  // ============================================
+  // OBTENER VENTA POR ID (para F3)
+  // ============================================
+  @Get(':id')
+  async findOne(@Param('id') id: string) {
+    const venta = await this.prisma.venta.findUnique({
+      where: { id },
+      include: {
+        lineas: { include: { articulo: true } },
+        cliente: true,
+        caja: true,
+        dependiente: true,
+        tienda: true,
+        pagos: true,
+      },
+    });
+    if (!venta) throw new NotFoundException('Venta no encontrada');
+    return venta;
   }
 
   // ============================================
@@ -302,6 +328,7 @@ export class VentasController {
           lineas: {
             create: body.lineas.map((linea) => ({
               articuloId: linea.articuloId,
+              articuloTallaId: linea.articuloTallaId ?? null,
               cantidad: Number(linea.cantidad),
               precioVenta: new Prisma.Decimal(linea.precioVenta),
               precioAplicado: new Prisma.Decimal(linea.precioVenta),
@@ -368,24 +395,18 @@ export class VentasController {
 
       for (const linea of venta.lineas) {
         const cantidad = Number(linea.cantidad);
-        if (cantidad < 0) {
-          // Una devolución devuelve unidades al stock.
-          await tx.articulo.update({
-            where: { id: linea.articuloId },
-            data: { stockActual: { increment: Math.abs(cantidad) } },
-          });
-        } else {
-          const actualizado = await tx.articulo.updateMany({
-            where: { id: linea.articuloId, stockActual: { gte: cantidad } },
-            data: { stockActual: { decrement: cantidad } },
-          });
-          if (actualizado.count !== 1) throw new ConflictException('No hay stock suficiente para completar la venta');
-        }
+        await aplicarStock(tx, {
+          articuloId: linea.articuloId,
+          articuloTallaId: linea.articuloTallaId ?? null,
+          cantidad,
+          tipo: cantidad < 0 ? 'ENTRADA' : 'SALIDA',
+        });
       }
 
       await tx.movimientoStock.createMany({
         data: venta.lineas.map((linea) => ({
           articuloId: linea.articuloId,
+          articuloTallaId: linea.articuloTallaId ?? null,
           tipo: Number(linea.cantidad) < 0 ? 'ENTRADA' : 'SALIDA',
           cantidad: Math.abs(Number(linea.cantidad)),
           motivo: esDevolucion ? 'Devolución' : 'Venta',
@@ -513,13 +534,16 @@ export class VentasController {
       // Revertir stock de la versión anterior si estaba validada/cobrada
       if (venta.estado === 'validada' || venta.estado === 'cobrada') {
         for (const linea of venta.lineas) {
-          await tx.articulo.update({
-            where: { id: linea.articuloId },
-            data: { stockActual: { increment: linea.cantidad } },
+          await aplicarStock(tx, {
+            articuloId: linea.articuloId,
+            articuloTallaId: linea.articuloTallaId ?? null,
+            cantidad: linea.cantidad,
+            tipo: 'ENTRADA',
           });
           await tx.movimientoStock.create({
             data: {
               articuloId: linea.articuloId,
+              articuloTallaId: linea.articuloTallaId ?? null,
               tipo: 'ENTRADA',
               cantidad: linea.cantidad,
               motivo: 'Reversión por reapertura de venta',
@@ -550,6 +574,7 @@ export class VentasController {
           await tx.lineaVenta.create({
             ventaId: id,
             articuloId: linea.articuloId,
+            articuloTallaId: linea.articuloTallaId ?? null,
             cantidad: Number(linea.cantidad),
             precioVenta: new Prisma.Decimal(linea.precioVenta),
             precioAplicado: new Prisma.Decimal(linea.precioVenta),
@@ -593,13 +618,16 @@ export class VentasController {
       // Revertir stock si estaba validada/cobrada
       if (venta.estado === 'validada' || venta.estado === 'cobrada') {
         for (const linea of venta.lineas) {
-          await tx.articulo.update({
-            where: { id: linea.articuloId },
-            data: { stockActual: { increment: linea.cantidad } },
+          await aplicarStock(tx, {
+            articuloId: linea.articuloId,
+            articuloTallaId: linea.articuloTallaId ?? null,
+            cantidad: linea.cantidad,
+            tipo: 'ENTRADA',
           });
           await tx.movimientoStock.create({
             data: {
               articuloId: linea.articuloId,
+              articuloTallaId: linea.articuloTallaId ?? null,
               tipo: 'ENTRADA',
               cantidad: linea.cantidad,
               motivo: 'Anulación de venta',
@@ -657,6 +685,7 @@ export class VentasController {
           lineas: {
             create: original.lineas.map((linea) => ({
               articuloId: linea.articuloId,
+              articuloTallaId: linea.articuloTallaId ?? null,
               cantidad: linea.cantidad,
               precioVenta: linea.precioVenta,
               precioAplicado: linea.precioAplicado,
@@ -690,7 +719,7 @@ export class VentasController {
   async verDocumento(@Param('id') id: string) {
     const venta = await this.prisma.venta.findUnique({
       where: { id },
-      include: { cliente: true, lineas: { include: { articulo: true } }, dependiente: true, caja: true, tienda: true },
+      include: { cliente: true, lineas: { include: { articulo: true, articuloTalla: { include: { tallaValor: true } } } }, dependiente: true, caja: true, tienda: true },
     });
     if (!venta) throw new NotFoundException('Venta no encontrada');
     return {
@@ -703,8 +732,8 @@ export class VentasController {
       caja: (venta as any).caja,
       tienda: (venta as any).tienda,
       lineas: venta.lineas.map((linea) => ({
-        referencia: linea.articulo.codigo,
-        articulo: linea.articulo.nombreModelo,
+        referencia: linea.articuloTalla?.codigo || linea.articulo.codigo,
+        articulo: `${linea.articulo.nombreModelo}${linea.articuloTalla?.tallaValor ? ` · ${linea.articuloTalla.tallaValor.valor}` : ''}`,
         cantidad: linea.cantidad,
         precio: venta.esRegalo ? null : linea.precioVenta,
         precioAplicado: venta.esRegalo ? null : linea.precioAplicado,
@@ -727,10 +756,11 @@ export class VentasController {
 
       if (venta.estado === 'validada' || venta.estado === 'cobrada') {
         for (const linea of venta.lineas) {
-          await tx.articulo.update({ where: { id: linea.articuloId }, data: { stockActual: { increment: linea.cantidad } } });
+          await aplicarStock(tx, { articuloId: linea.articuloId, articuloTallaId: linea.articuloTallaId ?? null, cantidad: linea.cantidad, tipo: 'ENTRADA' });
           await tx.movimientoStock.create({
             data: {
               articuloId: linea.articuloId,
+              articuloTallaId: linea.articuloTallaId ?? null,
               tipo: 'ENTRADA',
               cantidad: linea.cantidad,
               motivo: estadoFinal === 'abonada' ? 'Abono de venta' : 'Anulación de venta',
