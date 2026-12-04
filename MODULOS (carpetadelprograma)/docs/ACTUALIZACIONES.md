@@ -15,7 +15,7 @@ Cuando la app arranca, `electron-updater` consulta la última Release del reposi
 ## Requisitos
 
 - Git instalado en el equipo.
-- Repositorio privado en GitHub: `17cerosiete/PowerClothes-ERP`.
+- Repositorio privado en GitHub: `carlosgonzalezgarcia/PowerClothes-ERP`.
 - Un token de **solo lectura** para la app.
 - Un token de **escritura** para publicar. Este no se incrusta en la app.
 

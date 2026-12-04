@@ -5,7 +5,7 @@ import path from 'path';
 
 export default defineConfig(({ mode }) => {
   const rootEnv = loadEnv(mode, path.resolve(process.cwd(), '../..'), '');
-  const updateOwner = rootEnv.POWERCLOTHES_UPDATE_OWNER || process.env.POWERCLOTHES_UPDATE_OWNER || '17cerosiete';
+  const updateOwner = rootEnv.POWERCLOTHES_UPDATE_OWNER || process.env.POWERCLOTHES_UPDATE_OWNER || 'carlosgonzalezgarcia';
   const updateRepo = rootEnv.POWERCLOTHES_UPDATE_REPO || process.env.POWERCLOTHES_UPDATE_REPO || 'PowerClothes-ERP';
   const updateToken = rootEnv.POWERCLOTHES_UPDATE_TOKEN || process.env.POWERCLOTHES_UPDATE_TOKEN || '';
 

@@ -47,7 +47,7 @@
     ],
     "publish": {
       "provider": "github",
-      "owner": "17cerosiete",
+      "owner": "carlosgonzalezgarcia",
       "repo": "PowerClothes-ERP",
       "private": true,
       "releaseType": "release"
