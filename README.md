@@ -87,3 +87,7 @@ Proyecto en desarrollo activo. El núcleo del servidor y el POS están implement
 - `MODULOS (carpetadelprograma)/docs/SERVIDOR_UNIFICADO.md`: instalación, configuración y desinstalación del servidor.
 - `MODULOS (carpetadelprograma)/docs/ACTUALIZACIONES.md`: actualizaciones del POS y del servidor.
 - `MODULOS (carpetadelprograma)/docs/SPEC_ESTRUCTURA.md`: estructura de la aplicación.
+
+## Licencia
+
+Este proyecto es **código propietario**. Puedes verlo para evaluar mi trabajo, pero no puedes copiarlo, modificarlo, distribuirlo ni usarlo sin permiso escrito. Consulta [LICENSE](LICENSE).
